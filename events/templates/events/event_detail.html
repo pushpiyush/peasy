@@ -1,6 +1,12 @@
 {% extends "events/layout.html" %}
 
 {% block content %}
+<div>
+    {% if user.is_authenticated and event.created_by == user %}
+    <a href="{% url 'edit_event' event.id %}">Edit</a>
+    {% endif %}
+</div>
+
 
 <div class="event-detail">
 
@@ -19,7 +25,7 @@
     <p><strong>Category:</strong> {{ event.get_category_display }}</p>
     <p><strong>Club:</strong> {{ event.club.name }}</p>
     <p><strong>Venue:</strong> {{ event.venue }}</p>
-    <p><strong>Organized by:</strong> {{ event.created_by | title }}</p>
+    <p><strong>Organized by:</strong> {{ event.created_by.name | title }}</p>
 
     <p><strong>Starts:</strong> {{ event.starts_at|date:"d M Y, h:i A" }}</p>
     <p><strong>Ends:</strong> {{ event.ends_at|date:"d M Y, h:i A" }}</p>
@@ -58,17 +64,58 @@
 
 </div>
 
-<button>
+<button id="rgst_btn"
+        data-task="{% if status == 'registered' or status == 'waitlisted' %}cancel{% else %}register{% endif %}"
+        {% if event.is_cancelled %}disabled{% endif %}>
     {% if event.is_cancelled %}
-        Registration Closed
-    {% elif status == "registerd"%}
+        Event Cancelled
+    {% elif status == "registered" %}
         Cancel Registration
-    {% elif registration == "waitlisted" %}
-        Cancel waitlist
-    {% elif waitlist == 0 %}
+    {% elif status == "waitlisted" %}
+        Cancel Waitlist
+    {% elif seat_left > 0 and waitlist == 0 %}
         Register
-    {% elif waitlist > 0 %}
-        Join Waitlist {{ waitlist}}
-    {% endif %}
+    {% else %}
+        Join Waitlist ({{ waitlist }} waiting)
+    {% endif %} 
 </button>
+
+<script>
+const button = document.getElementById("rgst_btn");
+
+button.addEventListener("click", async () => {
+    const body = new FormData();
+    body.append("event_id", "{{ event.id }}");
+    body.append("task", button.dataset.task);
+    button.disabled = true;
+
+    try {
+        const response = await fetch("{% url 'register_event' %}", {
+            method: "POST",
+            headers: {"X-CSRFToken": "{{ csrf_token }}"},
+            body: body
+        });
+        const data = await response.json();
+        alert(data.message);
+
+        if (response.ok) {
+            const active = data.status === "registered" || data.status === "waitlisted";
+            button.dataset.task = active ? "cancel" : "register";
+
+            if (data.status === "registered") {
+                button.textContent = "Cancel Registration";
+            } else if (data.status === "waitlisted") {
+                button.textContent = "Cancel Waitlist";
+            } else {
+                button.textContent = data.seats_left > 0 ? "Register" : "Join Waitlist";
+            }
+            document.getElementById("seat_left").textContent = data.seats_left;
+        }
+    } catch (error) {
+        alert("Something went wrong. Please try again.");
+    } finally {
+        button.disabled = false;
+    }
+});
+</script>
 {% endblock %}

@@ -65,7 +65,7 @@ class Registration(models.Model):
     class Meta:
         constraints = [
             models.UniqueConstraint(fields=['event', 'student'], name='unique_event_student'),
-        ]
+        ]   
 
     def __str__(self ):
         return f"{self.event.title} by {self.student.name} {self.status}"
