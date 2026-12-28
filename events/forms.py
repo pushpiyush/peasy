@@ -29,3 +29,20 @@ class EventForm(forms.ModelForm ):
             name: forms.DateTimeInput(attrs={'type': 'datetime-local'}, format='%Y-%m-%dT%H:%M')
             for name in ['starts_at', 'ends_at', 'registration_starts_at', 'registration_deadline']
         }
+
+
+class EventEditForm(EventForm):
+    class Meta(EventForm.Meta):
+        fields = [
+            'title', 'description', 'venue',
+            'starts_at', 'ends_at',
+            'registration_starts_at', 'registration_deadline',
+            'seat_limit', 'image_url', 'is_cancelled'
+        ]
+
+    def clean_seat_limit(self):
+        seat_limit = self.cleaned_data['seat_limit']
+        registered = self.instance.registrations.filter(status='registered').count()
+        if seat_limit < registered:
+            raise forms.ValidationError(f'{registered} students are already registered.')
+        return seat_limit

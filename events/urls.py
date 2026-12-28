@@ -14,5 +14,6 @@ urlpatterns = [
     path('tickets/', views.tickets_list, name='tickets_list'),
     path('tickets/<str:ticket_code>/', views.ticket_detail, name='ticket_detail'),
     path('dashboard/', views.dashboard, name='dashboard'),
+    path('api/register_event/', views.register_event, name='register_event'),
 
 ]
