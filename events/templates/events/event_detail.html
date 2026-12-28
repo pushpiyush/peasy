@@ -1,0 +1,74 @@
+{% extends "events/layout.html" %}
+
+{% block content %}
+
+<div class="event-detail">
+
+    {% if event.image_url %}
+        <img src="{{ event.image_url }}" alt="{{ event.title }}" class="event-image">
+    {% endif %}
+
+    <h1>{{ event.title }}</h1>
+
+    <p>{{ event.description }}</p>
+
+    <hr>
+
+    <h3>Event Details</h3>
+
+    <p><strong>Category:</strong> {{ event.get_category_display }}</p>
+    <p><strong>Club:</strong> {{ event.club.name }}</p>
+    <p><strong>Venue:</strong> {{ event.venue }}</p>
+    <p><strong>Organized by:</strong> {{ event.created_by | title }}</p>
+
+    <p><strong>Starts:</strong> {{ event.starts_at|date:"d M Y, h:i A" }}</p>
+    <p><strong>Ends:</strong> {{ event.ends_at|date:"d M Y, h:i A" }}</p>
+
+    <hr>
+
+    <h3>Registration Details</h3>
+
+    <p><strong>Registration Starts:</strong> 
+        {{ event.registration_starts_at|date:"d M Y, h:i A" }}
+    </p>
+
+    <p><strong>Registration Deadline:</strong> 
+        {{ event.registration_deadline|date:"d M Y, h:i A" }}
+    </p>
+
+    <p><strong>Seat Limit:</strong> {{ event.seat_limit }}</p>
+    {% if not event.is_cancelled %}
+    <p><strong>Seat Left:</strong> {{ seat_left }}</p>
+    {% endif %}
+    <hr>
+
+    <p>
+        <strong>Status:</strong>
+        {% if event.is_cancelled %}
+            <span style="color: red;">Cancelled</span>
+        {% else %}
+            <span style="color: green;">Active</span>
+        {% endif %}
+    </p>
+
+    <p>
+        <strong>Created At:</strong>
+        {{ event.created_at|date:"d M Y, h:i A" }}
+    </p>
+
+</div>
+
+<button>
+    {% if event.is_cancelled %}
+        Registration Closed
+    {% elif status == "registerd"%}
+        Cancel Registration
+    {% elif registration == "waitlisted" %}
+        Cancel waitlist
+    {% elif waitlist == 0 %}
+        Register
+    {% elif waitlist > 0 %}
+        Join Waitlist {{ waitlist}}
+    {% endif %}
+</button>
+{% endblock %}

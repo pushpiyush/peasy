@@ -1,0 +1,11 @@
+{% extends "events/layout.html" %}
+
+{% block content %}
+
+<h1>Log In</h1>
+    <form method="POST">
+        {% csrf_token %}
+        {{ form }}
+        <button type="submit">Log in</button>
+    </form>
+{% endblock %}
