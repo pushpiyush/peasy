@@ -1,3 +1,4 @@
+import uuid
 from django.core.exceptions import PermissionDenied
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import render, redirect, get_object_or_404
@@ -88,6 +89,48 @@ def edit_event(request, event_id):
     return render(request, 'events/create_event.html', {'form': form})
 
 
+@login_required
+def scanner(request, event_id):
+    event = get_object_or_404(Event, id=event_id)
+    if not event.club.members.filter(id=request.user.id).exists() and request.user != event.created_by:
+        return JsonResponse({'message': 'You are not an organiser of the Event.'}, status=403)
+    
+    if request.method == "POST":
+        # verifies the ticket and check in.
+        if event.is_cancelled or timezone.now() > event.ends_at:
+            return JsonResponse({'message': 'Event is cancelled/closed.'}, status=409)
+        try:
+            ticket_code = uuid.UUID(request.POST.get("ticket_code", "").strip())
+        except ValueError:
+            return JsonResponse({'message': 'Invalid ticket/can not get the ticket code.'}, status=409)
+        registration = event.registrations.filter(ticket_code = ticket_code).first()
+        if not registration:
+            return JsonResponse({'message': 'Invalid ticket/Wrong event.'}, status=409)
+        if registration.event_id != event.id:
+            return JsonResponse({'message': 'Wrong event.'}, status=409)
+        if registration.status == 'cancelled':
+            return JsonResponse({'message': 'Ticket is cancelled.'}, status=409)
+        if registration.status != 'registered':
+            return JsonResponse({'message': 'Ticket is not confirmed.'}, status=409)
+
+        checkin, created = CheckIn.objects.get_or_create(
+            registration=registration,
+            defaults={'checked_in_by': request.user},
+        )
+
+        checked_in_at = timezone.localtime(checkin.checked_in_at)
+
+        return JsonResponse({
+            'message': 'CheckIn successful.' if created else 'CheckIn already done.',
+            'name': registration.student.name,
+            'username': registration.student.username,
+            'event': registration.event.title,
+            'checked_in_by': checkin.checked_in_by.name,
+            'checked_in_at': checked_in_at.strftime('%d %b %Y, %I:%M %p'),
+        }, status=200 if created else 409)
+
+    else:
+        return render(request, "events/scanner.html", {'event_id': event_id})
 
 
 @login_required
