@@ -1,0 +1,213 @@
+{% extends "events/layout.html" %}
+
+
+{% block content %}
+<style>
+  #scan-page { max-width: 420px; margin: auto; text-align: center; }
+  #scan-page video { width: 100%; }
+  #camera-box { position: relative; }
+  #scan-page button, #scan-page input { padding: 10px; margin: 4px; }
+  #result { border: 2px solid; border-radius: 8px; padding: 8px; margin: 8px 0; white-space: pre-line; }
+</style>
+
+<div id="scan-page">
+  {% csrf_token %}
+
+  <button type="button" id="mode-btn"></button>
+
+  <div id="result" hidden>
+    <div id="result-text"></div>
+    <button type="button" id="ok-btn">OK</button>
+  </div>
+
+  <div id="camera-box">
+    <video id="video" muted playsinline></video>
+  </div>
+
+  <button type="button" id="capture-btn">📷 Capture</button>
+  <button type="button" id="camera-btn"></button>
+
+  <div id="fallback">
+    <p><label>Upload QR <input type="file" id="file" accept="image/*"></label></p>
+    <form id="code-form">
+      <input type="text" id="code" placeholder="Enter ticket code" required>
+      <button type="submit">Check in</button>
+    </form>
+  </div>
+</div>
+
+<script type="module">
+  import QrScanner from "https://cdn.jsdelivr.net/npm/qr-scanner@1.4.2/qr-scanner.min.js";
+
+  const $ = id => document.getElementById(id);
+  const csrf = document.querySelector("#scan-page [name=csrfmiddlewaretoken]").value;
+  const video = $("video");
+
+  let multi = false;    // default: scan one
+  let running = false;  // camera on or off
+  let busy = false;     // request in progress, or waiting for OK
+  let lastCode = "";
+  let lastSeen = 0;
+
+  const scanner = new QrScanner(video, ({ data }) => onDetect(data), {
+    returnDetailedScanResult: true,
+    preferredCamera: "environment",
+    maxScansPerSecond: 25,
+    highlightScanRegion: true,
+    highlightCodeOutline: true
+  });
+
+  function render() {
+    $("mode-btn").textContent = multi ? "Mode: Keep Scanning" : "Mode: Scan One";
+    $("mode-btn").disabled = busy;
+    $("camera-btn").textContent = running ? "Stop" : "Start";
+    $("camera-btn").disabled = busy && !running;
+    $("camera-box").hidden = !running;
+    $("capture-btn").hidden = !running || multi;
+    $("fallback").hidden = running || busy;
+  }
+
+  async function startCamera() {
+    running = true;
+    lastCode = "";
+    $("result").hidden = true;
+    render();
+    try {
+      await scanner.start();
+    } catch (error) {
+      running = false;
+      render();
+      show("Camera unavailable: " + error, "red", false);
+    }
+  }
+
+  function stopCamera() {
+    running = false;
+    scanner.stop();
+    render();
+  }
+
+  function show(text, color, needsOk) {
+    $("result").hidden = false;
+    $("result").style.borderColor = color;
+    $("result-text").textContent = text;
+    $("ok-btn").hidden = !needsOk;
+  }
+
+  // Sends the code to your Django view
+  async function send(code) {
+    try {
+      const body = new FormData();
+      body.append("ticket_code", code);
+
+      const response = await fetch(window.location.pathname, {
+        method: "POST",
+        headers: { "X-CSRFToken": csrf },
+        body
+      });
+      const data = await response.json();
+
+      const lines = [data.message];
+      if (data.name) lines.push("Name: " + data.name);
+      if (data.username) lines.push("Username: " + data.username);
+      if (data.event) lines.push("Event: " + data.event);
+      if (data.checked_in_by) lines.push("Checked in by: " + data.checked_in_by);
+      if (data.checked_in_at) lines.push("Checked in at: " + data.checked_in_at);
+
+      const color = data.message === "CheckIn successful." ? "green" : "red";
+      return { text: lines.join("\n"), color };
+    } catch (error) {
+      return { text: "Request failed. Please try again.", color: "red" };
+    }
+  }
+
+  // Used by scan one, capture, upload and typed code
+  async function checkOnce(code) {
+    busy = true;
+    stopCamera();
+    show("Loading...", "gray", false);
+    const result = await send(code);
+    show(result.text, result.color, true);
+  }
+
+  async function onDetect(code) {
+    if (!running) return;
+
+    if (!multi) {
+      if (!busy) checkOnce(code);
+      return;
+    }
+
+    // Keep scanning: ignore a code that is still in view
+    const now = Date.now();
+    if (code === lastCode && now - lastSeen < 2000) {
+      lastSeen = now;
+      return;
+    }
+    if (busy) return;
+
+    lastCode = code;
+    lastSeen = now;
+    busy = true;
+    render();
+    show("Loading...", "gray", false);
+    const result = await send(code);
+    show(result.text, result.color, false);
+    busy = false;
+    render();
+  }
+
+  // Reads a QR code from a captured frame or an uploaded file
+  async function checkImage(image) {
+    busy = true;
+    stopCamera();
+    show("Loading...", "gray", false);
+    try {
+      const { data } = await QrScanner.scanImage(image, { returnDetailedScanResult: true });
+      await checkOnce(data);
+    } catch (error) {
+      show("No QR code found.", "red", true);
+    }
+  }
+
+  $("mode-btn").onclick = () => {
+    multi = !multi;
+    lastCode = "";
+    $("result").hidden = true;
+    render();
+  };
+
+  $("camera-btn").onclick = () => running ? stopCamera() : startCamera();
+
+  $("capture-btn").onclick = () => {
+    if (busy || !video.videoWidth) return;
+    const canvas = document.createElement("canvas");
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    canvas.getContext("2d").drawImage(video, 0, 0);
+    checkImage(canvas);
+  };
+
+  $("ok-btn").onclick = () => {
+    busy = false;
+    $("result").hidden = true;
+    render();
+  };
+
+  $("file").onchange = event => {
+    const file = event.target.files[0];
+    event.target.value = "";  // allows the same file again
+    if (file) checkImage(file);
+  };
+
+  $("code-form").onsubmit = event => {
+    event.preventDefault();
+    const code = $("code").value.trim();
+    if (!code || busy) return;
+    $("code").value = "";
+    checkOnce(code);
+  };
+
+  startCamera();
+</script>
+{% endblock %}
