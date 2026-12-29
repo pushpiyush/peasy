@@ -1,7 +1,7 @@
 from django import forms
 from django.contrib.auth import get_user_model
 from django.contrib.auth.forms import UserCreationForm
-from .models import Event
+from .models import Event, Club
 
 User = get_user_model()
 
@@ -29,6 +29,12 @@ class EventForm(forms.ModelForm ):
             name: forms.DateTimeInput(attrs={'type': 'datetime-local'}, format='%Y-%m-%dT%H:%M')
             for name in ['starts_at', 'ends_at', 'registration_starts_at', 'registration_deadline']
         }
+
+    def __init__(self, *args, **kwargs ):
+        user = kwargs.pop('user', None )
+        super( ).__init__(*args, **kwargs )
+        if user:
+            self.fields['club'].queryset = Club.objects.filter(members=user)
 
 
 class EventEditForm(EventForm):
