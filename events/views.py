@@ -1,13 +1,13 @@
 from django.core.exceptions import PermissionDenied
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import render, redirect, get_object_or_404
-from django.contrib.auth import authenticate, login, logout
+from django.contrib.auth import login
 from django.contrib.auth.decorators import login_required
 from django.views.decorators.http import require_POST
 from django.utils import timezone
 from django.db import transaction
 from .forms import SignUpForm, EventForm, EventEditForm
-from .models import User, Event, Registration
+from .models import Event, Registration, CheckIn
 
 # Create your views here.
 
@@ -38,9 +38,11 @@ def events_list(request ):
 def event_detail(request, event_id):
     event = get_object_or_404(Event, id=event_id)
     status = None
+    ticket_code = None
     if request.user.is_authenticated:
         status = event.registrations.filter(student=request.user).values_list('status', flat=True).first()
-
+        if status:
+            ticket_code = event.registrations.filter(student=request.user ).values_list('ticket_code', flat=True).first()
     registered_count = event.registrations.filter(status='registered').count()
 
     return render(request, 'events/event_detail.html', {
@@ -48,6 +50,7 @@ def event_detail(request, event_id):
         'status': status,
         'seat_left': max(event.seat_limit - registered_count, 0),
         'waitlist': event.registrations.filter(status='waitlisted').count(),
+        'ticket_code': ticket_code
     })
 
 
@@ -85,12 +88,18 @@ def edit_event(request, event_id):
     return render(request, 'events/create_event.html', {'form': form})
 
 
-def scanner(request, event_id):
-    return HttpResponse(f"Scanner view for event ID: {event_id}")
 
 
+@login_required
 def tickets_list(request ):
-    return HttpResponse("Tickets list view.")
+    register = request.user.registrations.filter(status="registered").order_by("event__starts_at")
+    waitlist = request.user.registrations.filter(status="waitlisted").order_by("event__starts_at")
+    cancel = request.user.registrations.filter(status="cancelled").order_by("cancelled_at")
+    return render(request, "events/tickets_list.html", {
+        'register': register,
+        'waitlist': waitlist,
+        'cancel': cancel
+    })
 
 
 def ticket_detail(request, ticket_code):
@@ -102,9 +111,10 @@ def dashboard(request ):
 
 
 # api
-@login_required
 @require_POST
 def register_event(request):
+    if not request.user.is_authenticated:
+        return JsonResponse({'message': 'You are not logged in.'}, status=404)
     task = request.POST.get('task')
     if task not in ['register', 'cancel']:
         return JsonResponse({'message': 'Invalid action'}, status=400)
@@ -136,9 +146,13 @@ def register_event(request):
                         'cancelled_at': None,
                     },
                 )
+                registered_count += 1
                 return JsonResponse({
                     'message': f'Your status is now {status}',
-                    'seats_left': max(event.seat_limit - registered_count, 0)
+                    'seats_left': max(event.seat_limit - registered_count, 0),
+                    'status': status,
+                    'waitlist': waitlist.count( ),
+                    'ticket_code': event.registrations.filter(student=request.user).values_list('ticket_code', flat=True).first(),
                 }, status=200)
 
         elif task == 'cancel':
@@ -153,6 +167,8 @@ def register_event(request):
                 registration.queued_at = None
                 registration.save()
 
+                registered_count -= 1
+
                 # Give the freed seat to the first student in the queue
                 if had_seat and not event.is_cancelled and registered_count <= event.seat_limit:
                     next_in_line = waitlist.first()
@@ -160,8 +176,13 @@ def register_event(request):
                         next_in_line.status = 'registered'
                         next_in_line.queued_at = None
                         next_in_line.save()
+                        registered_count += 1
 
-                return JsonResponse({'message': 'Registration is cancelled'}, status=200)
+                return JsonResponse({
+                    'message': 'Registration is cancelled',
+                    'seats_left': max(event.seat_limit - registered_count, 0),
+                    'waitlist': waitlist.count( ),
+                    }, status=200)
 
         else:
             return JsonResponse({'message': 'Invalid action'}, status=400)

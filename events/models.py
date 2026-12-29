@@ -52,6 +52,10 @@ class Event(models.Model):
             ),
         ]
 
+    @property
+    def is_closed(self):
+        return timezone.now() > self.registration_deadline
+
 
 class Registration(models.Model):
     event = models.ForeignKey(Event, on_delete=models.CASCADE, related_name='registrations')

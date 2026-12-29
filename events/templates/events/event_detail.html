@@ -1,9 +1,13 @@
+
 {% extends "events/layout.html" %}
 
 {% block content %}
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
 <div>
     {% if user.is_authenticated and event.created_by == user %}
-    <a href="{% url 'edit_event' event.id %}">Edit</a>
+        <a href="{% url 'edit_event' event.id %}">Edit</a>
     {% endif %}
 </div>
 
@@ -18,6 +22,17 @@
 
     <p>{{ event.description }}</p>
 
+
+    <!-- QR Code -->
+    {% if status == "registered" or status == "waitlisted" %}
+        <div class="ticket-qr">
+            <h3>Your Ticket QR Code</h3>
+            <div id="qr_code" data-ticket="{{ ticket_code }}"></div>
+            <p>Show this QR code when attending the event.</p>
+        </div>
+    {% endif %}
+
+
     <hr>
 
     <h3>Event Details</h3>
@@ -25,7 +40,7 @@
     <p><strong>Category:</strong> {{ event.get_category_display }}</p>
     <p><strong>Club:</strong> {{ event.club.name }}</p>
     <p><strong>Venue:</strong> {{ event.venue }}</p>
-    <p><strong>Organized by:</strong> {{ event.created_by.name | title }}</p>
+    <p><strong>Organized by:</strong> {{ event.created_by.name|title }}</p>
 
     <p><strong>Starts:</strong> {{ event.starts_at|date:"d M Y, h:i A" }}</p>
     <p><strong>Ends:</strong> {{ event.ends_at|date:"d M Y, h:i A" }}</p>
@@ -34,24 +49,28 @@
 
     <h3>Registration Details</h3>
 
-    <p><strong>Registration Starts:</strong> 
+    <p><strong>Registration Starts:</strong>
         {{ event.registration_starts_at|date:"d M Y, h:i A" }}
     </p>
 
-    <p><strong>Registration Deadline:</strong> 
+    <p><strong>Registration Deadline:</strong>
         {{ event.registration_deadline|date:"d M Y, h:i A" }}
     </p>
 
     <p><strong>Seat Limit:</strong> {{ event.seat_limit }}</p>
+
     {% if not event.is_cancelled %}
-    <p><strong>Seat Left:</strong> {{ seat_left }}</p>
+        <p><strong>Seat Left:</strong> <span id="seat_left">{{ seat_left }}</span></p>
     {% endif %}
+
     <hr>
 
     <p>
         <strong>Status:</strong>
         {% if event.is_cancelled %}
             <span style="color: red;">Cancelled</span>
+        {% elif event.is_closed %}
+            <span style="color: red;">Closed</span>
         {% else %}
             <span style="color: green;">Active</span>
         {% endif %}
@@ -64,11 +83,15 @@
 
 </div>
 
+
 <button id="rgst_btn"
         data-task="{% if status == 'registered' or status == 'waitlisted' %}cancel{% else %}register{% endif %}"
-        {% if event.is_cancelled %}disabled{% endif %}>
+        {% if event.is_cancelled or event.is_closed %}disabled{% endif %}>
+
     {% if event.is_cancelled %}
         Event Cancelled
+    {% elif event.is_closed %}
+        Event Closed
     {% elif status == "registered" %}
         Cancel Registration
     {% elif status == "waitlisted" %}
@@ -77,29 +100,75 @@
         Register
     {% else %}
         Join Waitlist ({{ waitlist }} waiting)
-    {% endif %} 
+    {% endif %}
+
 </button>
 
+
 <script>
+
 const button = document.getElementById("rgst_btn");
 
+
+// QR generation function
+
+function generateQR() {
+
+    const element = document.getElementById("qr_code");
+
+    if (!element) return;
+
+    const ticketCode = element.dataset.ticket;
+
+    if (!ticketCode) return;
+
+    element.innerHTML = "";
+
+    new QRCode(element, {
+        text: ticketCode,
+        width: 200,
+        height: 200,
+        colorDark: "#000000",
+        colorLight: "#ffffff",
+        correctLevel: QRCode.CorrectLevel.H
+    });
+
+}
+
+
+// Generate QR on page load
+
+generateQR();
+
+
+// Registration / Cancellation
+
 button.addEventListener("click", async () => {
+
     const body = new FormData();
+
     body.append("event_id", "{{ event.id }}");
     body.append("task", button.dataset.task);
+
     button.disabled = true;
 
     try {
+
         const response = await fetch("{% url 'register_event' %}", {
             method: "POST",
             headers: {"X-CSRFToken": "{{ csrf_token }}"},
             body: body
         });
+
         const data = await response.json();
+
         alert(data.message);
+        console.log(data );
 
         if (response.ok) {
+
             const active = data.status === "registered" || data.status === "waitlisted";
+
             button.dataset.task = active ? "cancel" : "register";
 
             if (data.status === "registered") {
@@ -109,13 +178,152 @@ button.addEventListener("click", async () => {
             } else {
                 button.textContent = data.seats_left > 0 ? "Register" : "Join Waitlist";
             }
-            document.getElementById("seat_left").textContent = data.seats_left;
+
+            const seatElement = document.getElementById("seat_left");
+
+            if (seatElement) {
+                seatElement.textContent = data.seats_left;
+            }
+
+            if (active && !document.getElementById("qr_code")) {
+
+                const qrSection = document.createElement("div");
+
+                qrSection.className = "ticket-qr";
+
+                qrSection.innerHTML = `
+                    <h3>Your Ticket QR Code</h3>
+                    <div id="qr_code" data-ticket="${data.ticket_code}"></div>
+                    <p>Show this QR code when attending the event.</p>
+                `;
+
+                document.querySelector(".event-detail > p").after(qrSection);
+
+                generateQR();
+
+            } else if (active) {
+
+                const qrElement = document.getElementById("qr_code");
+
+                if (qrElement && data.ticket_code) {
+                    qrElement.dataset.ticket = data.ticket_code;
+                    generateQR();
+                }
+
+            } else {
+
+                const qrSection = document.querySelector(".ticket-qr");
+
+                if (qrSection) {
+                    qrSection.remove();
+                }
+
+            }
+
         }
+
     } catch (error) {
-        alert("Something went wrong. Please try again.");
+
+        alert(error);
+        console.log(error );
+
     } finally {
+
         button.disabled = false;
+
     }
+
 });
+
 </script>
+
+{% endblock %}
+
+
+{% block style %}
+
+<style>
+
+.event-detail {
+    max-width: 850px;
+    margin: 20px auto;
+    padding: 15px;
+}
+
+.event-image {
+    width: 100%;
+    max-height: 300px;
+    object-fit: cover;
+}
+
+.event-detail h1 {
+    font-size: 26px;
+    margin: 15px 0;
+}
+
+.event-detail h3 {
+    font-size: 18px;
+    margin-top: 20px;
+}
+
+.event-detail p {
+    margin: 8px 0;
+    line-height: 1.5;
+}
+
+.ticket-qr {
+    display: inline-block;
+    margin: 15px 0;
+    padding: 15px;
+    background: white;
+    color: #222;
+    border: 1px solid #ccc;
+    text-align: center;
+}
+
+.ticket-qr h3 {
+    margin: 0 0 12px;
+}
+
+.ticket-qr p {
+    font-size: 13px;
+    margin: 10px 0 0;
+}
+
+#qr_code {
+    width: 224px;
+    height: 224px;
+    padding: 12px;
+    margin: auto;
+    background: white;
+}
+
+#qr_code img,
+#qr_code canvas {
+    display: block;
+}
+
+#rgst_btn {
+    padding: 9px 16px;
+    margin: 10px 15px;
+    cursor: pointer;
+}
+
+#rgst_btn:disabled {
+    cursor: not-allowed;
+}
+
+@media (max-width: 600px) {
+    .event-detail {
+        margin: 10px;
+        padding: 10px;
+    }
+
+    .event-detail h1 {
+        font-size: 22px;
+    }
+}
+
+</style>
+
 {% endblock %}

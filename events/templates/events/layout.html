@@ -9,8 +9,15 @@
 </head>
 <body>
     <header>
+        <div>
+            <a href="{% url 'index' %}">HOME</a>
+        </div>
+        <div>
+            <a href="{% url 'tickets_list' %}">Tickets</a>
+        </div>
+        <div>
         {% if user.is_authenticated %}
-            Hello {{user.username}}
+            {{user.username}}
             <form method="POST" action="{% url 'logout' %}">
                 {% csrf_token %}
                 <button type="submit">Log Out</button>
@@ -20,8 +27,6 @@
             <a href="{% url 'login' %}">Login</a>
             <a href="{% url 'signup' %}">Signup</a>
         {% endif %}
-        <div>
-            <a href="{% url 'index' %}">HOME</a>
         </div>
     </header>
     <main>
