@@ -58,14 +58,14 @@ def event_detail(request, event_id):
 @login_required
 def create_event(request ):
     if request.method == "POST":
-        form = EventForm(request.POST)
+        form = EventForm(request.POST, user=request.user) #binding data to form - bound form
         if form.is_valid( ):
             event = form.save(commit=False)
             event.created_by = request.user
             event.save()
             return redirect('event_detail', event_id=event.id)
     else:
-        form = EventForm( )
+        form = EventForm( user=request.user)
 
     return render(request, "events/create_event.html", {
         'form': form
@@ -81,13 +81,28 @@ def edit_event(request, event_id):
     if request.method == 'POST':
         form = EventEditForm(request.POST, instance=event)
         if form.is_valid():
+            if 'seat_limit' in form.changed_data:
+                old_seat_limit = event.seat_limit
+                new_seat_limit = form.cleaned_data['seat_limit']
+
+                inc = max(0, new_seat_limit - old_seat_limit)
+
+                if inc > 0:
+                    waitlist = Registration.objects.filter(
+                        event=event,
+                        status="waitlisted"
+                    ).order_by('queued_at')[:inc]
+
+                    for registration in waitlist:
+                        registration.status = "registered"
+                        registration.save(update_fields=['status'])
+
             form.save()
             return redirect('event_detail', event_id=event.id)
     else:
         form = EventEditForm(instance=event)
 
     return render(request, 'events/create_event.html', {'form': form})
-
 
 @login_required
 def scanner(request, event_id):

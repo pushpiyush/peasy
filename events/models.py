@@ -54,7 +54,7 @@ class Event(models.Model):
 
     @property
     def is_closed(self):
-        return timezone.now() > self.registration_deadline
+        return timezone.now() > self.starts_at
 
 
 class Registration(models.Model):
