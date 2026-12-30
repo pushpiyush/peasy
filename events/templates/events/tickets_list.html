@@ -27,6 +27,7 @@
                         <p><strong>Date:</strong> {{ registration.event.starts_at|date:"d M Y, h:i A" }}</p>
                     </div>
 
+<<<<<<< HEAD
                     {% if registration.event.is_cancelled %}
                         <strong style="color: red;">Event Cancelled</strong>
                     {% else %}
@@ -35,6 +36,12 @@
                             <small>Ticket QR Code</small>
                         </div>
                     {% endif %}
+=======
+                    <div class="qr-section">
+                        <div class="qrcode" data-ticket="{{ registration.ticket_code }}"></div>
+                        <small>Ticket QR Code</small>
+                    </div>
+>>>>>>> bfec04821bd39846679279b04e3e5a2f4ac6da04
 
                 </a>
             {% endfor %}
@@ -55,7 +62,10 @@
 
                     <div class="event-details">
                         <h3>{{ registration.event.title }}</h3>
+<<<<<<< HEAD
                         {% if registration.event.is_cancelled %} (Event Cancelled){% endif %}
+=======
+>>>>>>> bfec04821bd39846679279b04e3e5a2f4ac6da04
                         <p>{{ registration.event.description|truncatechars:120 }}</p>
                         <p><strong>Club:</strong> {{ registration.event.club.name }}</p>
                         <p><strong>Date:</strong> {{ registration.event.starts_at|date:"d M Y, h:i A" }}</p>
