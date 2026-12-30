@@ -10,11 +10,11 @@ class SignUpForm(UserCreationForm):
         model = User
         fields = ('username', 'name', 'email', 'roll')
 
-        def clean_email(self ):
-            email = self.cleaned_data["email"]
-            if User.objects.filter(email__iexact=email ).exists( ):
-                raise forms.ValidationError("This email already registered" )
-            return email
+    def clean_email(self ):
+        email = self.cleaned_data["email"]
+        if User.objects.filter(email__iexact=email ).exists( ):
+            raise forms.ValidationError("This email already registered" )
+        return email
 
 class EventForm(forms.ModelForm ):
     class Meta:
