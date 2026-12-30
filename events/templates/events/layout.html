@@ -10,10 +10,13 @@
 <body>
     <header>
         <div>
-            <a href="{% url 'index' %}">HOME</a>
+            <a href="{% url 'index' %}">Events</a>
         </div>
         <div>
             <a href="{% url 'tickets_list' %}">Tickets</a>
+        </div>
+        <div>
+            <a href="{% url 'clubs' %}">Clubs</a>
         </div>
         <div>
         {% if user.is_authenticated %}
@@ -22,9 +25,11 @@
                 {% csrf_token %}
                 <button type="submit">Log Out</button>
             </form>
+            <a href="{% url 'create_club' %}">Create Club</a>
             <a href="{% url 'create_event' %}">Create Event</a>
         {% else %}
             <a href="{% url 'login' %}">Login</a>
+            or
             <a href="{% url 'signup' %}">Signup</a>
         {% endif %}
         </div>
