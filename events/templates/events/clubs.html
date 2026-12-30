@@ -1,0 +1,41 @@
+{% extends "events/layout.html" %}
+
+{% block content %}
+
+<section>
+{% for club in clubs %}
+<a href="{% url 'club_detail' club.id %}" class="clubs_card">
+        <pre>
+            Title: {{ club.name }} {% if club.is_verified %} 🔹 {% endif %}
+            Des: {{ club.description }}
+            Owner: {{ club.owner }}
+            {% if club.organisers %}
+            Organisers: {{ club.organisers.name }}
+            {% endif %}
+            {% if club.members %}
+            Members: {{ club.members.name }}
+            {% endif %}
+        </pre>
+</a>
+{% endfor %}
+</section>
+{% endblock %}
+
+{% block style %}
+
+<style>
+    section {
+    }
+    .clubs_card {
+        display: inline-block;
+        width: 400px;
+        height: 200px;
+        border: 1px solid;
+        margin: 10px;
+        padding: 5px 8px;
+        text-decoration: none;
+        color: inherit;
+    }
+</style>
+
+{% endblock %}

@@ -52,3 +52,11 @@ class EventEditForm(EventForm):
         if seat_limit < registered:
             raise forms.ValidationError(f'{registered} students are already registered.')
         return seat_limit
+
+
+class ClubForm(forms.ModelForm ):
+    class Meta:
+        model = Club
+        fields = [
+            'name', 'description', 'organisers', 'members'
+        ]

@@ -1,0 +1,47 @@
+{% extends "events/layout.html" %}
+
+{% block content %}
+
+<h1>{{ club.name }} {% if club.is_verified %} 🔹 {% endif %} </h1>
+<div>{{ club.description }}</div>
+<div style="margin: 10px;">
+    <strong>Owner:</strong><br> {{ club.owner }}</div>
+<div style="margin: 10px;">
+    <strong>Organiser(s):</strong><br>
+    {% for organiser in club.organisers.all %} {{organiser.name}} <br>{% empty %} No organisers assigned. {% endfor %} </div>
+<div style="margin: 10px"><strong>Member(s): </strong><br>
+     {% for member in club.members.all %} {{member.name}} <br> {% empty %} No members assigned. {% endfor %} </div>
+
+<br>
+<hr>
+<h2>Events</h2>
+{% for event in events %}
+    <a href="{% url 'event_detail' event.id %}" class="event-card" {% if not event.registration_open %} style="border-color: #DC143C;" {% endif %}>
+        <h2>
+            {{ event.id }}
+            {{ event.title }}
+        </h2>
+        <pre>
+            {{ event.description}}
+            Club: {{ event.club.name }}
+            Start: {{ event.starts_at}}
+            End: {{event.ends_at}}
+            Registration Deadline: {{ event.registration_deadline }}
+            Seat Limit: {{ event.seat_limit }}
+        </pre>
+    </a>
+    {% endfor %}
+
+<style>
+    .event-card {
+        display: inline-block;
+        width: 500px;
+        height: 200px;
+        border: 1px solid;
+        margin: 10px;
+        padding: 5px 8px;
+        text-decoration: none;
+        color: inherit;
+    }
+</style>
+{% endblock %}

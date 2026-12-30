@@ -17,8 +17,11 @@ class User(AbstractUser):
 
 class Club(models.Model):
     name = models.CharField(max_length=100, unique=True)
-    description = models.TextField()
-    members = models.ManyToManyField(User, related_name='clubs')
+    description = models.TextField(blank=True)
+    owner = models.ForeignKey(User, on_delete=models.PROTECT, related_name='owned_clubs')
+    organisers = models.ManyToManyField(User, related_name='organised_clubs', blank=True)
+    members = models.ManyToManyField(User, related_name='clubs', blank=True)
+    is_verified = models.BooleanField(default=False)
 
     def __str__(self ):
         return self.name

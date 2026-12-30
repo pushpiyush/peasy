@@ -2,10 +2,10 @@ from django.contrib import admin
 from .models import User, Club, Event, Registration, CheckIn
 
 class UserDetail(admin.ModelAdmin):
-    list_display = ("name", "username" )
+    list_display = ("id", "name", "username" )
 
 class ClubDetail(admin.ModelAdmin ):
-    list_display = ["name"]
+    list_display = ["id", "name", "description", "owner", "is_verified"]
 
 class EventDetail(admin.ModelAdmin ):
     list_display = ("title", "club", "starts_at", "is_cancelled", "category", "venue", "seat_limit")

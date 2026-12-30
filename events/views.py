@@ -7,8 +7,8 @@ from django.contrib.auth.decorators import login_required
 from django.views.decorators.http import require_POST
 from django.utils import timezone
 from django.db import transaction
-from .forms import SignUpForm, EventForm, EventEditForm
-from .models import Event, Registration, CheckIn
+from .forms import SignUpForm, EventForm, EventEditForm, ClubForm
+from .models import Event, Registration, CheckIn, Club
 
 
 # helper function
@@ -33,22 +33,6 @@ def index(request ):
         'events':events
         }
     )
-
-
-def signup(request ):
-    if request.method == 'POST':
-        form = SignUpForm(request.POST)
-        if form.is_valid( ):
-            user = form.save( )
-            login(request, user)
-            return redirect('index')
-    else:
-        form = SignUpForm( )
-    return render(request, "registration/signup.html", {'form': form})
-
-
-def events_list(request ):
-    return HttpResponse("Events list view.")
 
 
 def event_detail(request, event_id):
@@ -166,8 +150,54 @@ def ticket_detail(request, ticket_code):
     return HttpResponse(f"Ticket detail view for ticket code: {ticket_code}")
 
 
+def clubs(request):
+    clubs = Club.objects.all( )
+    return render(request, 'events/clubs.html', {'clubs': clubs})
+    return HttpResponse(f"Every club's list and detail.")
+
+
+@login_required
+def create_club(request ):
+    if request.method == "POST":
+        form = ClubForm(request.POST)
+        if form.is_valid():
+            club = form.save(commit=False)
+            club.owner = request.user
+            club.save()
+            return redirect('club_detail', club_id=club.id)
+    else:
+        form = ClubForm
+        return render(request, "events/create_club.html", {'form': form})
+    return HttpResponse(f"create club here.")
+
+
+def club_detail(request, club_id ):
+    club = get_object_or_404(Club, id=club_id)
+    events = club.events.order_by("registration_deadline", "starts_at")
+    return render(request, "events/club_detail.html", {
+        'club': club,
+        'events': events
+    })
+
+
+def manage_club(request, club_id ):
+    return HttpResponse(f"manage club {club_id }")
+
+
 def dashboard(request ):
-    return HttpResponse("Dashboard view.")
+    return HttpResponse("dashboard" )
+
+
+def signup(request ):
+    if request.method == 'POST':
+        form = SignUpForm(request.POST)
+        if form.is_valid( ):
+            user = form.save( )
+            login(request, user)
+            return redirect('index')
+    else:
+        form = SignUpForm( )
+    return render(request, "registration/signup.html", {'form': form})
 
 
 # api
@@ -242,33 +272,3 @@ def register_event(request):
             return JsonResponse({'message': 'Invalid action'}, status=400)
 
     return JsonResponse({'message': 'Invalid action.'}, status=400)
-
-
-
-
-
-
-
-
-
-
-
-# def login_view(request ):
-#     if request.method == 'POST':
-#         username = request.POST['username']
-#         password = request.POST['password']
-#         user = authenticate(request, username=username, password=password)
-#         if user is not None:
-#             login(request, user)
-#             return redirect('index')
-#         else:
-#             return HttpResponse("Invalid credentials.")
-#     else:
-#         return render(request, 'events/login.html')
-
-
-
-# def logout_view(request ):
-#     logout(request)
-#     return HttpResponse("Logout Done")
-
