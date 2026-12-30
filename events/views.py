@@ -1,9 +1,7 @@
 import uuid
+from datetime import timedelta
 from django.core.exceptions import PermissionDenied
-<<<<<<< HEAD
 from django.core.paginator import Paginator
-=======
->>>>>>> bfec04821bd39846679279b04e3e5a2f4ac6da04
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth import login
@@ -28,7 +26,7 @@ def promote_waitlist(event):
 
 
 def index(request ):
-    events = Event.objects.order_by('starts_at', 'id')
+    events = Event.objects.filter(ends_at__gte=timezone.now()).order_by('starts_at', 'id')
     paginator = Paginator(events, 10)
     page_number = request.GET.get('page')
     page_obj = paginator.get_page(page_number)
@@ -103,6 +101,8 @@ def scanner(request, event_id):
         # verifies the ticket and check in.
         if event.is_cancelled or timezone.now() > event.ends_at:
             return JsonResponse({'message': 'Event is cancelled/closed.'}, status=409)
+        if timezone.now() < event.starts_at - timedelta(days=1):
+            return JsonResponse({'message': 'Check-in opens 1 day before the event starts.'}, status=409)
         try:
             ticket_code = uuid.UUID(request.POST.get("ticket_code", "").strip())
         except ValueError:
@@ -166,19 +166,11 @@ def create_club(request ):
             club = form.save(commit=False)
             club.owner = request.user
             club.save()
-<<<<<<< HEAD
             form.save_m2m()
             return redirect('club_detail', club_id=club.id)
     else:
         form = ClubForm()
-        return render(request, "events/create_club.html", {'form': form})
-=======
-            return redirect('club_detail', club_id=club.id)
-    else:
-        form = ClubForm
-        return render(request, "events/create_club.html", {'form': form})
-    return HttpResponse(f"create club here.")
->>>>>>> bfec04821bd39846679279b04e3e5a2f4ac6da04
+    return render(request, "events/create_club.html", {'form': form})
 
 
 def club_detail(request, club_id ):
@@ -204,10 +196,7 @@ def manage_club(request, club_id ):
                 edited_club = form.save(commit=False)
                 if 'name' in form.changed_data:
                     edited_club.is_verified = False
-<<<<<<< HEAD
                 form.save_m2m()
-=======
->>>>>>> bfec04821bd39846679279b04e3e5a2f4ac6da04
                 edited_club.save()
                     
                 return redirect('club_detail', club_id=club.id)
@@ -273,13 +262,9 @@ def register_event(request):
                         'cancelled_at': None,
                     },
                 )
-<<<<<<< HEAD
                 if has_seat:
                     registered_count += 1
 
-=======
-                registered_count += 1
->>>>>>> bfec04821bd39846679279b04e3e5a2f4ac6da04
                 return JsonResponse({
                     'message': f'Your status is now {status}',
                     'seats_left': max(event.seat_limit - registered_count, 0),
