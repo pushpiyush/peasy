@@ -56,11 +56,6 @@
                         <p><strong>Date:</strong> {{ registration.event.starts_at|date:"d M Y, h:i A" }}</p>
                     </div>
 
-                    <div class="qr-section">
-                        <div class="qrcode" data-ticket="{{ registration.ticket_code }}"></div>
-                        <small>Ticket QR Code</small>
-                    </div>
-
                 </a>
             {% endfor %}
         {% else %}
@@ -83,11 +78,6 @@
                         <p>{{ registration.event.description|truncatechars:120 }}</p>
                         <p><strong>Club:</strong> {{ registration.event.club.name }}</p>
                         <p><strong>Date:</strong> {{ registration.event.starts_at|date:"d M Y, h:i A" }}</p>
-                    </div>
-
-                    <div class="qr-section">
-                        <div class="qrcode" data-ticket="{{ registration.ticket_code }}"></div>
-                        <small>Ticket QR Code</small>
                     </div>
 
                 </a>

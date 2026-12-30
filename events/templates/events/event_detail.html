@@ -24,7 +24,7 @@
 
 
     <!-- QR Code -->
-    {% if status == "registered" or status == "waitlisted" %}
+    {% if status == "registered" %}
         <div class="ticket-qr">
             <h3>Your Ticket QR Code</h3>
             <div id="qr_code" data-ticket="{{ ticket_code }}"></div>
@@ -69,8 +69,8 @@
         <strong>Status:</strong>
         {% if event.is_cancelled %}
             <span style="color: red;">Cancelled</span>
-        {% elif event.is_closed %}
-            <span style="color: red;">Closed</span>
+        {% elif not event.registration_open %}
+            <span style="color: red;">Registration closed</span>
         {% else %}
             <span style="color: green;">Active</span>
         {% endif %}
@@ -85,31 +85,26 @@
 
 
 <button id="rgst_btn"
-        data-task="{% if status == 'registered' or status == 'waitlisted' %}cancel{% else %}register{% endif %}"
-        {% if event.is_cancelled or event.is_closed %}disabled{% endif %}>
-
-    {% if event.is_cancelled %}
-        Event Cancelled
-    {% elif event.is_closed %}
-        Event Closed
-    {% elif status == "registered" %}
-        Cancel Registration
-    {% elif status == "waitlisted" %}
-        Cancel Waitlist
-    {% elif seat_left > 0 and waitlist == 0 %}
-        Register
-    {% else %}
-        Join Waitlist ({{ waitlist }} waiting)
+data-task="{% if status == 'registered' or status == 'waitlisted' %}cancel{% else %}register{% endif %}"
+{% if event.is_cancelled or event.has_started %}disabled
+{% elif status != "registered" and status != "waitlisted" and not event.registration_open %}disabled
+{% endif %}>
+    {% if event.is_cancelled %}Event Cancelled
+    {% elif event.has_started %}Event Started
+    {% elif status == "registered" %}Cancel Registration
+    {% elif status == "waitlisted" %}Cancel Waitlist
+    {% elif not event.registration_open %}Registration Closed
+    {% elif seat_left > 0 and waitlist == 0 %}Register
+    {% else %}Join Waitlist ({{ waitlist }} waiting)
     {% endif %}
-
 </button>
 
 
 <script>
 
 const button = document.getElementById("rgst_btn");
-
-
+const registrationOpen = {{ event.registration_open|yesno:"true,false" }};
+        
 // QR generation function
 
 function generateQR() {
@@ -185,7 +180,7 @@ button.addEventListener("click", async () => {
                 seatElement.textContent = data.seats_left;
             }
 
-            if (active && !document.getElementById("qr_code")) {
+            if (data.status=="registered" && !document.getElementById("qr_code")) {
 
                 const qrSection = document.createElement("div");
 
@@ -201,7 +196,7 @@ button.addEventListener("click", async () => {
 
                 generateQR();
 
-            } else if (active) {
+            } else if (data.status=="registered") {
 
                 const qrElement = document.getElementById("qr_code");
 
@@ -229,7 +224,8 @@ button.addEventListener("click", async () => {
 
     } finally {
 
-        button.disabled = false;
+        button.disabled = button.dataset.task === "register" && !registrationOpen;
+        if (button.disabled) button.textContent = "Registration Closed";
 
     }
 

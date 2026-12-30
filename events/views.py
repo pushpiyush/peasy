@@ -10,13 +10,28 @@ from django.db import transaction
 from .forms import SignUpForm, EventForm, EventEditForm
 from .models import Event, Registration, CheckIn
 
-# Create your views here.
+
+# helper function
+def promote_waitlist(event):
+    if event.is_cancelled:
+        return
+    free = event.seat_limit - event.registrations.filter(status='registered').count()
+    if free <= 0:
+        return
+    ids = list(event.registrations.filter(status='waitlisted')
+               .order_by('queued_at').values_list('id', flat=True)[:free])
+    event.registrations.filter(id__in=ids).update(status='registered', queued_at=None)
+
 
 def index(request ):
-    start = request.GET.get('start', 0)
-    events = Event.objects.all( )[start:start+10]
+    try:
+        start = max(int(request.GET.get('start', 0)), 0)
+    except ValueError:
+        start = 0
+    events = Event.objects.order_by('starts_at', 'id')[start:start+10]
     return render(request, 'events/index.html', {
-        'events':events}
+        'events':events
+        }
     )
 
 
@@ -77,28 +92,15 @@ def edit_event(request, event_id):
     event = get_object_or_404(Event, id=event_id)
     if event.created_by != request.user:
         raise PermissionDenied
-
+    
     if request.method == 'POST':
-        form = EventEditForm(request.POST, instance=event)
-        if form.is_valid():
-            if 'seat_limit' in form.changed_data:
-                old_seat_limit = event.seat_limit
-                new_seat_limit = form.cleaned_data['seat_limit']
-
-                inc = max(0, new_seat_limit - old_seat_limit)
-
-                if inc > 0:
-                    waitlist = Registration.objects.filter(
-                        event=event,
-                        status="waitlisted"
-                    ).order_by('queued_at')[:inc]
-
-                    for registration in waitlist:
-                        registration.status = "registered"
-                        registration.save(update_fields=['status'])
-
-            form.save()
-            return redirect('event_detail', event_id=event.id)
+        with transaction.atomic():
+            event = Event.objects.select_for_update().get(id=event.id)
+            form = EventEditForm(request.POST, instance=event)
+            if form.is_valid():
+                form.save()
+                promote_waitlist(event)
+                return redirect('event_detail', event_id=event.id)
     else:
         form = EventEditForm(instance=event)
 
@@ -172,12 +174,15 @@ def dashboard(request ):
 @require_POST
 def register_event(request):
     if not request.user.is_authenticated:
-        return JsonResponse({'message': 'You are not logged in.'}, status=404)
+        return JsonResponse({'message': 'You are not logged in.'}, status=401)
     task = request.POST.get('task')
     if task not in ['register', 'cancel']:
         return JsonResponse({'message': 'Invalid action'}, status=400)
-    event_id = request.POST.get('event_id')
-
+    try:
+        event_id = int(request.POST.get('event_id', ''))
+    except ValueError:
+        return JsonResponse({'message': 'Invalid event.'}, status=400)
+    
     with transaction.atomic():
         event = get_object_or_404(Event.objects.select_for_update(), id=event_id)
         now = timezone.now()
@@ -219,22 +224,13 @@ def register_event(request):
             elif now >= event.starts_at or hasattr(registration, 'checkin'):
                 return JsonResponse({'message': 'YOu can no longer cancel.'}, status=409)
             else:
-                had_seat = registration.status == 'registered'
                 registration.status = 'cancelled'
                 registration.cancelled_at = now
                 registration.queued_at = None
                 registration.save()
 
-                registered_count -= 1
-
-                # Give the freed seat to the first student in the queue
-                if had_seat and not event.is_cancelled and registered_count <= event.seat_limit:
-                    next_in_line = waitlist.first()
-                    if next_in_line:
-                        next_in_line.status = 'registered'
-                        next_in_line.queued_at = None
-                        next_in_line.save()
-                        registered_count += 1
+                promote_waitlist(event)
+                registered_count = event.registrations.filter(status='registered').count()
 
                 return JsonResponse({
                     'message': 'Registration is cancelled',
