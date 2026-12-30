@@ -10,10 +10,10 @@
             Des: {{ club.description }}
             Owner: {{ club.owner }}
             {% if club.organisers %}
-            Organisers: {{ club.organisers.name }}
+            Organisers: {{ club.organisers.count }}
             {% endif %}
             {% if club.members %}
-            Members: {{ club.members.name }}
+            Members: {{ club.members.count }}
             {% endif %}
         </pre>
 </a>
@@ -24,12 +24,11 @@
 {% block style %}
 
 <style>
-    section {
-    }
     .clubs_card {
         display: inline-block;
         width: 400px;
-        height: 200px;
+        max-width: 100%;
+        min-height: 200px;
         border: 1px solid;
         margin: 10px;
         padding: 5px 8px;

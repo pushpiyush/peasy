@@ -1,5 +1,6 @@
 import uuid
 from django.core.exceptions import PermissionDenied
+from django.core.paginator import Paginator
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth import login
@@ -24,13 +25,12 @@ def promote_waitlist(event):
 
 
 def index(request ):
-    try:
-        start = max(int(request.GET.get('start', 0)), 0)
-    except ValueError:
-        start = 0
-    events = Event.objects.order_by('starts_at', 'id')[start:start+10]
+    events = Event.objects.order_by('starts_at', 'id')
+    paginator = Paginator(events, 10)
+    page_number = request.GET.get('page')
+    page_obj = paginator.get_page(page_number)
     return render(request, 'events/index.html', {
-        'events':events
+        'page_obj': page_obj
         }
     )
 
@@ -163,11 +163,11 @@ def create_club(request ):
             club = form.save(commit=False)
             club.owner = request.user
             club.save()
+            form.save_m2m()
             return redirect('club_detail', club_id=club.id)
     else:
-        form = ClubForm
+        form = ClubForm()
         return render(request, "events/create_club.html", {'form': form})
-    return HttpResponse(f"create club here.")
 
 
 def club_detail(request, club_id ):
@@ -193,6 +193,7 @@ def manage_club(request, club_id ):
                 edited_club = form.save(commit=False)
                 if 'name' in form.changed_data:
                     edited_club.is_verified = False
+                form.save_m2m()
                 edited_club.save()
                     
                 return redirect('club_detail', club_id=club.id)
@@ -258,7 +259,9 @@ def register_event(request):
                         'cancelled_at': None,
                     },
                 )
-                registered_count += 1
+                if has_seat:
+                    registered_count += 1
+
                 return JsonResponse({
                     'message': f'Your status is now {status}',
                     'seats_left': max(event.seat_limit - registered_count, 0),

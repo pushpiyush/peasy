@@ -9,7 +9,7 @@ class WaitlistTests(TestCase):
         now = timezone.now()
         owner = User.objects.create_user('owner', 'o@x.com', 'pw', name='O', roll='1')
         student = User.objects.create_user('student', 's@x.com', 'pw', name='S', roll='2')
-        club = Club.objects.create(name='C', description='d')
+        club = Club.objects.create(name='C', description='d', owner=owner)
         event = Event.objects.create(
             club=club, created_by=owner, title='T', description='d',
             category='other', venue='v', seat_limit=0,

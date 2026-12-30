@@ -27,10 +27,14 @@
                         <p><strong>Date:</strong> {{ registration.event.starts_at|date:"d M Y, h:i A" }}</p>
                     </div>
 
-                    <div class="qr-section">
-                        <div class="qrcode" data-ticket="{{ registration.ticket_code }}"></div>
-                        <small>Ticket QR Code</small>
-                    </div>
+                    {% if registration.event.is_cancelled %}
+                        <strong style="color: red;">Event Cancelled</strong>
+                    {% else %}
+                        <div class="qr-section">
+                            <div class="qrcode" data-ticket="{{ registration.ticket_code }}"></div>
+                            <small>Ticket QR Code</small>
+                        </div>
+                    {% endif %}
 
                 </a>
             {% endfor %}
@@ -51,6 +55,7 @@
 
                     <div class="event-details">
                         <h3>{{ registration.event.title }}</h3>
+                        {% if registration.event.is_cancelled %} (Event Cancelled){% endif %}
                         <p>{{ registration.event.description|truncatechars:120 }}</p>
                         <p><strong>Club:</strong> {{ registration.event.club.name }}</p>
                         <p><strong>Date:</strong> {{ registration.event.starts_at|date:"d M Y, h:i A" }}</p>
@@ -89,15 +94,10 @@
 
 </div>
 
-{% endblock %}
-
-
-{% block style %}
-
 <style>
-
-.tickets-container {
-    max-width: 900px;
+    
+    .tickets-container {
+        max-width: 900px;
     margin: 40px auto;
     padding: 0 20px;
 }
@@ -180,6 +180,11 @@
     font-size: 10px;
 }
 
+.qrcode canvas, .qrcode img {
+    width: 100% !important;
+    height: auto !important;
+}
+
 .empty {
     color: #888;
     font-size: 14px;
@@ -191,7 +196,7 @@
         gap: 10px;
         padding: 12px;
     }
-
+    
     .event-details h3 {
         font-size: 15px;
     }
@@ -209,10 +214,10 @@
 </style>
 
 <script>
-
-document.querySelectorAll(".qrcode").forEach(function(element) {
-
-    const ticketCode = element.dataset.ticket;
+    
+    document.querySelectorAll(".qrcode").forEach(function(element) {
+        
+        const ticketCode = element.dataset.ticket;
 
     new QRCode(element, {
         text: ticketCode,
@@ -222,10 +227,9 @@ document.querySelectorAll(".qrcode").forEach(function(element) {
         colorLight: "#ffffff",
         correctLevel: QRCode.CorrectLevel.H
     });
-
+    
 });
 
 </script>
 
 {% endblock %}
-

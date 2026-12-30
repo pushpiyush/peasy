@@ -25,7 +25,7 @@
     <a href="{% url 'event_detail' event.id %}" class="event-card" {% if not event.registration_open %} style="border-color: #DC143C;" {% endif %}>
         <h2>
             {{ event.id }}
-            {{ event.title }}
+            <span {% if event.is_cancelled %} style="color: red;" {% endif %}>{{ event.title }}</span>
         </h2>
         <pre>
             {{ event.description}}
@@ -42,7 +42,8 @@
     .event-card {
         display: inline-block;
         width: 500px;
-        height: 200px;
+        max-width: 100%;
+        min-height: 200px;
         border: 1px solid;
         margin: 10px;
         padding: 5px 8px;

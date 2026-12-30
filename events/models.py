@@ -63,6 +63,10 @@ class Event(models.Model):
     def registration_open(self):
         return self.registration_starts_at <= timezone.now() <= self.registration_deadline
 
+    @property
+    def registration_upcoming(self ):
+        return timezone.now() < self.registration_starts_at
+
 
 class Registration(models.Model):
     event = models.ForeignKey(Event, on_delete=models.CASCADE, related_name='registrations')

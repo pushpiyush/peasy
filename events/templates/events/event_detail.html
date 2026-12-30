@@ -6,7 +6,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 
 <div>
-    {% if event.created_by == user or event.club.owner == user or event.club.organiser == user %}
+    {% if event.created_by == user or event.club.owner == user or event.club.organisers == user %}
         <a href="{% url 'edit_event' event.id %}">Edit</a>
         <a href="{% url 'scanner' event.id %}">Scan</a>
     {% endif %}
@@ -25,7 +25,7 @@
 
 
     <!-- QR Code -->
-    {% if status == "registered" %}
+    {% if status == "registered" and not event.is_cancelled %}
         <div class="ticket-qr">
             <h3>Your Ticket QR Code</h3>
             <div id="qr_code" data-ticket="{{ ticket_code }}"></div>
@@ -41,7 +41,7 @@
     <p><strong>Category:</strong> {{ event.get_category_display }}</p>
     <p><strong>Club:</strong> {{ event.club.name }}</p>
     <p><strong>Venue:</strong> {{ event.venue }}</p>
-    <p><strong>Organized by:</strong> {{ event.created_by.name|title }}</p>
+    <p><strong>Created by:</strong> {{ event.created_by.name|title }}</p>
 
     <p><strong>Starts:</strong> {{ event.starts_at|date:"d M Y, h:i A" }}</p>
     <p><strong>Ends:</strong> {{ event.ends_at|date:"d M Y, h:i A" }}</p>
@@ -70,6 +70,8 @@
         <strong>Status:</strong>
         {% if event.is_cancelled %}
             <span style="color: red;">Cancelled</span>
+        {% elif event.registration_upcoming %}
+            <span>Registration not open yet</span>
         {% elif not event.registration_open %}
             <span style="color: red;">Registration closed</span>
         {% else %}
@@ -94,6 +96,7 @@ data-task="{% if status == 'registered' or status == 'waitlisted' %}cancel{% els
     {% elif event.has_started %}Event Started
     {% elif status == "registered" %}Cancel Registration
     {% elif status == "waitlisted" %}Cancel Waitlist
+    {% elif event.registration_upcoming %}Registration Not Open Yet
     {% elif not event.registration_open %}Registration Closed
     {% elif seat_left > 0 and waitlist == 0 %}Register
     {% else %}Join Waitlist ({{ waitlist }} waiting)
