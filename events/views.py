@@ -74,7 +74,7 @@ def create_event(request ):
 @login_required
 def edit_event(request, event_id):
     event = get_object_or_404(Event, id=event_id)
-    if event.created_by != request.user:
+    if event.club.owner != request.user and not event.club.organisers.filter(id=request.user.id ).exists():
         raise PermissionDenied
     
     if request.method == 'POST':
@@ -93,8 +93,8 @@ def edit_event(request, event_id):
 @login_required
 def scanner(request, event_id):
     event = get_object_or_404(Event, id=event_id)
-    if not event.club.members.filter(id=request.user.id).exists() and request.user != event.created_by:
-        return JsonResponse({'message': 'You are not an organiser of the Event.'}, status=403)
+    if ( event.club.owner != request.user and not event.club.organisers.filter(id=request.user.id ).exists()):
+        return JsonResponse({'message': 'You are not an organiser/owner of the Event.'}, status=403)
     
     if request.method == "POST":
         # verifies the ticket and check in.
@@ -151,9 +151,8 @@ def ticket_detail(request, ticket_code):
 
 
 def clubs(request):
-    clubs = Club.objects.all( )
+    clubs = Club.objects.all()
     return render(request, 'events/clubs.html', {'clubs': clubs})
-    return HttpResponse(f"Every club's list and detail.")
 
 
 @login_required
@@ -180,8 +179,28 @@ def club_detail(request, club_id ):
     })
 
 
+@login_required
 def manage_club(request, club_id ):
-    return HttpResponse(f"manage club {club_id }")
+    club = get_object_or_404(Club, id=club_id)
+    if club.owner != request.user:
+        raise PermissionDenied
+    
+    if request.method == 'POST':
+        with transaction.atomic():
+            club = Club.objects.select_for_update().get(id=club.id)
+            form = ClubForm(request.POST, instance=club)
+            if form.is_valid():
+                edited_club = form.save(commit=False)
+                if 'name' in form.changed_data:
+                    edited_club.is_verified = False
+                edited_club.save()
+                    
+                return redirect('club_detail', club_id=club.id)
+    else:
+        form = ClubForm(instance=club)
+
+    return render(request, 'events/create_club.html', {'form': form})
+
 
 
 def dashboard(request ):

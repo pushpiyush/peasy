@@ -6,8 +6,9 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 
 <div>
-    {% if user.is_authenticated and event.created_by == user %}
+    {% if event.created_by == user or event.club.owner == user or event.club.organiser == user %}
         <a href="{% url 'edit_event' event.id %}">Edit</a>
+        <a href="{% url 'scanner' event.id %}">Scan</a>
     {% endif %}
 </div>
 

@@ -12,7 +12,7 @@
         </h2>
         <pre>
             {{ event.description}}
-            Club: {{ event.club.name }}
+            Club: {{ event.club.name }} {% if event.club.is_verified %} 🔹 {% endif %}
             Date: {{ event.starts_at}}
             Seat Limit: {{ event.seat_limit }}
         </pre>

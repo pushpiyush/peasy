@@ -1,6 +1,12 @@
 {% extends "events/layout.html" %}
 
 {% block content %}
+<div>
+    {% if user.is_authenticated and club.owner == user %}
+        <a href="{% url 'manage_club' club.id %}">Edit</a>
+    {% endif %}
+</div>
+
 
 <h1>{{ club.name }} {% if club.is_verified %} 🔹 {% endif %} </h1>
 <div>{{ club.description }}</div>
