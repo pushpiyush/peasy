@@ -1,6 +1,7 @@
 from django import forms
 from django.contrib.auth import get_user_model
 from django.contrib.auth.forms import UserCreationForm
+from django.db.models import Q
 from .models import Event, Club
 
 User = get_user_model()
@@ -34,7 +35,7 @@ class EventForm(forms.ModelForm ):
         user = kwargs.pop('user', None )
         super( ).__init__(*args, **kwargs )
         if user:
-            self.fields['club'].queryset = Club.objects.filter(members=user)
+            self.fields['club'].queryset = Club.objects.filter(Q(owner=user) | Q(organisers=user)).distinct()
 
 
 class EventEditForm(EventForm):
