@@ -4,6 +4,10 @@
 <h1>{{ event.title }}</h1>
 <p><a href="{% url 'event_detail' event.id %}">Back to event</a></p>
 
+<div class="attendee-actions">
+    <input type="search" id="attendee_search" placeholder="Search by name or roll no" />
+</div>
+
 <section>
     <h2>Registered ({{ register|length }}) - Checked in ({{ checkin_count }})</h2>
     {% if register %}
@@ -16,7 +20,7 @@
                 <th>Checked in at</th>
             </tr>
             {% for registration in register %}
-            <tr>
+            <tr class="attendee-row" data-name="{{ registration.student.name }}" data-roll="{{ registration.student.roll }}">
                 <td>{{ registration.student.name }}</td>
                 <td>{{ registration.student.roll }}</td>
                 <td>{{ registration.student.email }}</td>
@@ -28,6 +32,7 @@
     {% else %}
         <p class="empty">No one has registered yet.</p>
     {% endif %}
+    <p class="empty no-match" hidden>No one match your search.</p>
 </section>
 
 <section>
@@ -42,7 +47,7 @@
                 <th>Email</th>
             </tr>
             {% for registration in waitlist %}
-            <tr>
+            <tr class="attendee-row" data-name="{{ registration.student.name }}" data-roll="{{ registration.student.roll }}">
                 <td>{{ forloop.counter }}</td>
                 <td>{{ registration.student.name }}</td>
                 <td>{{ registration.student.roll }}</td>
@@ -54,11 +59,40 @@
     {% else %}
         <p class="empty">No one is waitlisted.</p>
     {% endif %}
+    <p class="empty no-match" hidden>No one match your search.</p>
 </section>
+
+<script>
+    document.querySelector('#attendee_search').addEventListener('input', event => {
+        const value = event.target.value.trim().toLowerCase();
+        document.querySelectorAll('section').forEach(section => {
+            const rows = section.querySelectorAll('.attendee-row');
+            rows.forEach(row => {
+                row.hidden = !row.dataset.name.toLowerCase().includes(value) && !row.dataset.roll.toLowerCase().includes(value);
+            });
+            const message = section.querySelector('.no-match');
+            message.hidden = rows.length === 0 || [...rows].some(row => !row.hidden);
+        });
+    });
+</script>
 {% endblock %}
 
 {% block style %}
 <style>
+    .attendee-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+        align-items: center;
+        margin-top: 18px;
+    }
+    #attendee_search {
+        width: 260px;
+        max-width: 100%;
+        padding: 6px 8px;
+        border: 1px solid #ccc;
+        border-radius: 6px;
+    }
     section {
         margin: 30px 0;
     }

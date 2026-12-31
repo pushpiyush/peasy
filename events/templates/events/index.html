@@ -3,11 +3,27 @@
 {% block content %}
 <div id="hero">
     <h1 id="title">Eventsboard</h1>
-    <form id="search">
-        <input type="search" id="search" name="q" placeholder="Search by title, club" required />
+    <form id="search" method="get" action="{% url 'index' %}">
+        <input type="search" id="search_box" name="q" placeholder="Search by title, club, venue" value="{{ q }}" />
         <button type="submit">🔍</button>
+
+        <select name="category" id="category">
+            <option value="">All categories</option>
+            {% for value, label in categories %}
+            <option value="{{ value }}" {% if value == category %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+        </select>
+        <select name="club" id="club">
+            <option value="">All clubs</option>
+            {% for club in clubs %}
+            <option value="{{ club.id }}" {% if club.id|stringformat:"s" == club_id %}selected{% endif %}>{{ club.name }}</option>
+            {% endfor %}
+        </select>
+        <input type="date" name="date" id="date" value="{{ on_date }}" />
+        <button type="button" id="clear_btn">Clear</button>
     </form>
 </div>
+<div id="results">
 <div id="events">
     {% for event in page_obj %}
     <a href="{% url 'event_detail' event.id %}" class="event-card">
@@ -23,22 +39,82 @@
         </pre>
     </a>
     {% empty %}
-    <p>No upcoming events.</p>
+    <p>{% if is_filtered %}No events found.{% else %}No upcoming events.{% endif %}</p>
     {% endfor %}
 </div>
 {% if page_obj.has_other_pages %}
-<div style="display: flex; justify-content: space-around;">
-    {% if page_obj.has_previous %}<a href="?page={{ page_obj.previous_page_number }}">Previous</a>{% endif %}
+<div id="pages" style="display: flex; justify-content: space-around;">
+    {% if page_obj.has_previous %}<a href="{% querystring page=page_obj.previous_page_number %}">Previous</a>{% endif %}
     {% for i in page_obj.paginator.page_range %}
     {% if i == page_obj.number %}
-    <a href="?page={{ i }}" style="color: black;">{{ i }}</a>
+    <a href="{% querystring page=i %}" style="color: black;">{{ i }}</a>
     {% else %}
-    <a href="?page={{ i }}">{{ i }}</a>
+    <a href="{% querystring page=i %}">{{ i }}</a>
     {% endif %}
     {% endfor %}
-    {% if page_obj.has_next %}<a href="?page={{ page_obj.next_page_number }}">Next</a>{% endif %}
+    {% if page_obj.has_next %}<a href="{% querystring page=page_obj.next_page_number %}">Next</a>{% endif %}
 </div>
 {% endif %}
+</div>
+
+<script>
+    const form = document.querySelector('#search');
+    const results = document.querySelector('#results');
+    let timer;
+
+    async function loadEvents(url) {
+        try {
+            const response = await fetch(url);
+            if (!response.ok) {
+                throw new Error('Somthing went wrong');
+            }
+            const html = await response.text();
+            const doc = new DOMParser().parseFromString(html, 'text/html');
+            results.innerHTML = doc.querySelector('#results').innerHTML;
+            history.replaceState(null, '', url);
+        } catch (error) {
+            console.log(error );
+        }
+    }
+
+    function applyFilters() {
+        const params = new URLSearchParams(new FormData(form));
+        for (const [key, value] of [...params]) {
+            if (!value) params.delete(key);
+        }
+        loadEvents("{% url 'index' %}?" + params.toString());
+    }
+
+    form.addEventListener('submit', event => {
+        event.preventDefault();
+        clearTimeout(timer);
+        applyFilters();
+    });
+
+    document.querySelector('#search_box').addEventListener('input', () => {
+        clearTimeout(timer);
+        timer = setTimeout(applyFilters, 300);
+    });
+
+    form.querySelectorAll('select, #date').forEach(input => {
+        input.addEventListener('change', applyFilters);
+    });
+
+    document.querySelector('#clear_btn').addEventListener('click', () => {
+        form.querySelector('#search_box').value = '';
+        form.querySelector('#category').value = '';
+        form.querySelector('#club').value = '';
+        form.querySelector('#date').value = '';
+        applyFilters();
+    });
+
+    results.addEventListener('click', event => {
+        const link = event.target.closest('#pages a');
+        if (!link) return;
+        event.preventDefault();
+        loadEvents(link.href);
+    });
+</script>
 {% endblock %}
 
 {% block style %}
@@ -49,6 +125,31 @@
     }
     #title {
         margin: 10px;
+    }
+    #hero {
+        flex-wrap: wrap;
+    }
+    #search {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-left: 10px;
+    }
+    #search input, #search select {
+        padding: 6px 8px;
+        border-radius: 6px;
+        border: 1px solid #ccc;
+        max-width: 100%;
+    }
+    #search button {
+        border: 1px solid #ccc;
+        cursor: pointer;
+        padding: 6px 10px;
+        border-radius: 6px;
+        background: #fff;
+    }
+    #search_box {
+        width: 260px;
     }
 
     .event-card {

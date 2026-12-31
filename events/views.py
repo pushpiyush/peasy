@@ -1,5 +1,5 @@
 import uuid
-from datetime import timedelta
+from datetime import date, timedelta
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
@@ -29,11 +29,38 @@ def promote_waitlist(event):
 
 def index(request ):
     events = Event.objects.filter(ends_at__gte=timezone.now()).order_by('starts_at', 'id')
+
+    # search and filters
+    q = request.GET.get('q', '').strip()
+    category = request.GET.get('category', '')
+    club_id = request.GET.get('club', '')
+    on_date = request.GET.get('date', '')
+
+    if q:
+        events = events.filter(Q(title__icontains=q) | Q(club__name__icontains=q) | Q(venue__icontains=q))
+    if category:
+        events = events.filter(category=category)
+    if club_id.isdecimal():
+        events = events.filter(club_id=club_id)
+    if on_date:
+        try:
+            day = date.fromisoformat(on_date)
+            events = events.filter(starts_at__date__lte=day, ends_at__date__gte=day)
+        except ValueError:
+            pass
+
     paginator = Paginator(events, 10)
     page_number = request.GET.get('page')
     page_obj = paginator.get_page(page_number)
     return render(request, 'events/index.html', {
-        'page_obj': page_obj
+        'page_obj': page_obj,
+        'categories': Event._meta.get_field('category').choices,
+        'clubs': Club.objects.order_by('name'),
+        'q': q,
+        'category': category,
+        'club_id': club_id,
+        'on_date': on_date,
+        'is_filtered': q or category or club_id or on_date
         }
     )
 
