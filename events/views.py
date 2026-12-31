@@ -155,7 +155,10 @@ def ticket_detail(request, ticket_code):
 
 def clubs(request):
     clubs = Club.objects.all()
-    return render(request, 'events/clubs.html', {'clubs': clubs})
+    my_clubs = None
+    if request.user.is_authenticated:
+        my_clubs = Club.objects.filter(owner = request.user)
+    return render(request, 'events/clubs.html', {'clubs': clubs, 'my_clubs': my_clubs})
 
 
 @login_required
