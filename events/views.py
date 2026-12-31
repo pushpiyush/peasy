@@ -10,7 +10,7 @@ from django.contrib.auth.decorators import login_required
 from django.views.decorators.http import require_POST
 from django.utils import timezone
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Count, Q
 from .forms import SignUpForm, EventForm, EventEditForm, ClubForm
 from .models import Event, Registration, CheckIn, Club, User
 
@@ -226,15 +226,18 @@ def club_members(request, club_id ):
         club = get_object_or_404(Club.objects.select_for_update(), id=club_id)
         if club.owner != request.user:
             raise PermissionDenied
+
         if task == 'add':
             value = request.POST.get('identifier', '').strip()
             users = []
             if value:
                 users = list(User.objects.filter(Q(roll__iexact=value) | Q(username__iexact=value) | Q(email__iexact=value))[:2])
             if not users:
-                messages.error(request, 'No user is found with that roll number, username or email.')
+                messages.error(request, 'No user found with that roll number, username or email.')
             elif len(users) > 1:
-                messages.error(request, 'More than one user matches.')
+                messages.error(request, 'More than one user matches, try their email.')
+            elif club.members.filter(id=users[0].id).exists():
+                messages.error(request, f'{users[0].name} is already a member.')
             else:
                 club.members.add(users[0])
                 messages.success(request, f'{users[0].name} added.')
@@ -242,7 +245,7 @@ def club_members(request, club_id ):
             try:
                 user_id = int(request.POST.get('user_id', ''))
             except ValueError:
-                return HttpResponse('Invalid user.', status=401)
+                return HttpResponse('Invalid user.', status=400)
             user = get_object_or_404(User, id=user_id)
 
             if user == club.owner:
@@ -262,16 +265,56 @@ def club_members(request, club_id ):
             elif task == 'transfer':
                 club.members.add(club.owner)
                 club.owner = user
-                club.save()
+                club.save(update_fields=['owner'])
                 messages.success(request, f'{user.name} is now the owner.')
             else:
-                return HttpResponse('Invalid action', status=401)
+                return HttpResponse('Invalid action', status=400)
 
     return redirect('club_detail', club_id=club.id)
 
 
+@login_required
 def dashboard(request ):
-    return HttpResponse("dashboard" )
+    now = timezone.now()
+    my_clubs = Club.objects.filter(Q(owner=request.user) | Q(members=request.user) | Q(organisers=request.user)).distinct().order_by('name')
+    organised_ids = set(request.user.organised_clubs.values_list('id', flat=True))
+    for club in my_clubs:
+        if club.owner_id == request.user.id:
+            club.role = 'Owner'
+        elif club.id in organised_ids:
+            club.role = 'Organiser'
+        else:
+            club.role = 'Member'
+    managed = Club.objects.filter(Q(owner=request.user) | Q(organisers=request.user))
+    events = Event.objects.filter(club__in=managed).select_related('club').annotate(
+        registered_count=Count('registrations', filter=Q(registrations__status='registered')),
+        waitlisted_count=Count('registrations', filter=Q(registrations__status='waitlisted')),
+        checkin_count=Count('registrations__checkin', filter=Q(registrations__status='registered')),
+    )
+
+    return render(request, 'events/dashboard.html', {
+        'my_clubs': my_clubs,
+        'can_create_event': managed.exists(),
+        'upcoming_events': events.filter(ends_at__gte=now),
+        'past_events': events.filter(ends_at__lt=now)
+    })
+
+
+@login_required
+def attendees(request, event_id):
+    event = get_object_or_404(Event, id=event_id)
+    if event.club.owner != request.user and not event.club.organisers.filter(id=request.user.id ).exists():
+        raise PermissionDenied
+
+    registrations = event.registrations.select_related('student', 'checkin')
+    register = registrations.filter(status='registered')
+    waitlist = registrations.filter(status='waitlisted').order_by('queued_at')
+    return render(request, 'events/attendees.html', {
+        'event': event,
+        'register': register,
+        'waitlist': waitlist,
+        'checkin_count': register.filter(checkin__isnull=False).count()
+    })
 
 
 def signup(request ):

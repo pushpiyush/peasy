@@ -1,0 +1,87 @@
+{% extends "events/layout.html" %}
+
+{% block content %}
+<h1>{{ event.title }}</h1>
+<p><a href="{% url 'event_detail' event.id %}">Back to event</a></p>
+
+<section>
+    <h2>Registered ({{ register|length }}) - Checked in ({{ checkin_count }})</h2>
+    {% if register %}
+    <div class="table-box">
+        <table>
+            <tr>
+                <th>Name</th>
+                <th>Roll</th>
+                <th>Email</th>
+                <th>Checked in at</th>
+            </tr>
+            {% for registration in register %}
+            <tr>
+                <td>{{ registration.student.name }}</td>
+                <td>{{ registration.student.roll }}</td>
+                <td>{{ registration.student.email }}</td>
+                <td>{% if registration.checkin %}{{ registration.checkin.checked_in_at|date:"d M Y, h:i A" }}{% else %}-{% endif %}</td>
+            </tr>
+            {% endfor %}
+        </table>
+    </div>
+    {% else %}
+        <p class="empty">No one has registered yet.</p>
+    {% endif %}
+</section>
+
+<section>
+    <h2>Waitlisted ({{ waitlist|length }})</h2>
+    {% if waitlist %}
+    <div class="table-box">
+        <table>
+            <tr>
+                <th>#</th>
+                <th>Name</th>
+                <th>Roll</th>
+                <th>Email</th>
+            </tr>
+            {% for registration in waitlist %}
+            <tr>
+                <td>{{ forloop.counter }}</td>
+                <td>{{ registration.student.name }}</td>
+                <td>{{ registration.student.roll }}</td>
+                <td>{{ registration.student.email }}</td>
+            </tr>
+            {% endfor %}
+        </table>
+    </div>
+    {% else %}
+        <p class="empty">No one is waitlisted.</p>
+    {% endif %}
+</section>
+{% endblock %}
+
+{% block style %}
+<style>
+    section {
+        margin: 30px 0;
+    }
+    section h2 {
+        font-size: 20px;
+        margin-bottom: 14px;
+    }
+    .table-box {
+        overflow-x: auto;
+    }
+    table {
+        width: 100%;
+        border-collapse: collapse;
+    }
+    th, td {
+        padding: 8px 10px;
+        border-bottom: 1px solid #ddd;
+        text-align: left;
+        font-size: 14px;
+    }
+    .empty {
+        color: #888;
+        font-size: 14px;
+    }
+</style>
+{% endblock %}

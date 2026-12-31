@@ -9,6 +9,7 @@
     {% if event.created_by == user or event.club.owner == user or user in event.club.organisers.all %}
         <a href="{% url 'edit_event' event.id %}">Edit</a>
         <a href="{% url 'scanner' event.id %}">Scan</a>
+        <a href="{% url 'attendees' event.id %}">Attendees</a>
     {% endif %}
 </div>
 

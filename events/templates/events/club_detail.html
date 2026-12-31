@@ -42,8 +42,8 @@
                 {% if member not in organisers %}
                     <button type="submit" name="task" value="add_organiser">Make organiser</button>
                 {% endif %}
-                <button type="submit" name="task" value="transfer">Make owner</button>
-                <button type="submit" name="task" value="remove">Remove</button>
+                <button type="submit" name="task" value="transfer" onclick="return confirm('Transfer ownership? You will no longer be the owner.')">Make owner</button>
+                <button type="submit" name="task" value="remove" onclick="return confirm('Remove this member?')">Remove</button>
             </form>
         {% endif %}
         <br>
@@ -62,10 +62,10 @@
 <hr>
 <h2>Upcoming Events</h2>
 {% for event in upcoming_events %}
-    <a href="{% url 'event_detail' event.id %}" class="event-card" {% if not event.registration_open %} {% endif %}>
+    <a href="{% url 'event_detail' event.id %}" class="event-card" {% if not event.registration_open %} style="border-color: #DC143C;" {% endif %}>
         <h2>
             {{ event.id }}
-            <span {% if event.is_cancelled %}{% endif %}>{{ event.title }}</span>
+            <span {% if event.is_cancelled %} style="color: red;" {% endif %}>{{ event.title }}</span>
         </h2>
         <pre>
             {{ event.description}}

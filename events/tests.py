@@ -144,7 +144,6 @@ class PageTests(Base):
                 self.assertEqual(self.client.get(url).status_code, 200)
 
     def test_placeholder_pages(self):
-        self.assertContains(self.client.get(reverse('dashboard')), 'dashboard')
         self.assertContains(self.client.get(reverse('ticket_detail', args=['abc'])), 'abc')
 
     def test_missing_objects_return_404(self):

@@ -1,0 +1,131 @@
+{% extends "events/layout.html" %}
+
+{% block content %}
+<div id="hero">
+    <h1>Dashboard</h1>
+    {% if can_create_event %}
+        <a href="{% url 'create_event' %}" id="create_event">+ Create event</a>
+    {% endif %}
+</div>
+
+<section>
+    <h2>Upcoming Events</h2>
+    {% if upcoming_events %}
+    <div class="table-box">
+        <table>
+            <tr>
+                <th>Event</th>
+                <th>Club</th>
+                <th>Starts</th>
+                <th>Registered</th>
+                <th>Waitlisted</th>
+                <th>Checked in</th>
+                <th></th>
+            </tr>
+            {% for event in upcoming_events %}
+            <tr>
+                <td>
+                    <a href="{% url 'event_detail' event.id %}">{{ event.title }}</a>
+                    {% if event.is_cancelled %} <span style="color: red;">(Cancelled)</span> {% endif %}
+                </td>
+                <td>{{ event.club.name }}</td>
+                <td>{{ event.starts_at|date:"d M Y, h:i A" }}</td>
+                <td>{{ event.registered_count }} / {{ event.seat_limit }}</td>
+                <td>{{ event.waitlisted_count }}</td>
+                <td>{{ event.checkin_count }}</td>
+                <td><a href="{% url 'attendees' event.id %}">Attendees</a></td>
+            </tr>
+            {% endfor %}
+        </table>
+    </div>
+    {% else %}
+        <p class="empty">No upcoming events.</p>
+    {% endif %}
+</section>
+
+<section>
+    <h2>Past Attendance</h2>
+    {% if past_events %}
+    <div class="table-box">
+        <table>
+            <tr>
+                <th>Event</th>
+                <th>Club</th>
+                <th>Date</th>
+                <th>Registered</th>
+                <th>Checked in</th>
+                <th></th>
+            </tr>
+            {% for event in past_events %}
+            <tr>
+                <td>
+                    <a href="{% url 'event_detail' event.id %}">{{ event.title }}</a>
+                    {% if event.is_cancelled %} <span style="color: red;">(Cancelled)</span> {% endif %}
+                </td>
+                <td>{{ event.club.name }}</td>
+                <td>{{ event.starts_at|date:"d M Y" }}</td>
+                <td>{{ event.registered_count }}</td>
+                <td>{{ event.checkin_count }}</td>
+                <td><a href="{% url 'attendees' event.id %}">Attendees</a></td>
+            </tr>
+            {% endfor %}
+        </table>
+    </div>
+    {% else %}
+        <p class="empty">No past events.</p>
+    {% endif %}
+</section>
+
+<section>
+    <h2>My Clubs</h2>
+    {% for club in my_clubs %}
+        <p><a href="{% url 'club_detail' club.id %}">{{ club.name }}</a> - {{ club.role }}</p>
+    {% empty %}
+        <p class="empty">You are not in any club yet.</p>
+    {% endfor %}
+</section>
+{% endblock %}
+
+{% block style %}
+<style>
+    #hero {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+    }
+    #create_event {
+        padding: 9px 16px;
+        border-radius: 6px;
+        background: #D9363E;
+        color: #fff;
+        font-size: 14px;
+        text-decoration: none;
+    }
+    section {
+        margin: 30px 0;
+    }
+    section h2 {
+        font-size: 20px;
+        margin-bottom: 14px;
+    }
+    .table-box {
+        overflow-x: auto;
+    }
+    table {
+        width: 100%;
+        border-collapse: collapse;
+    }
+    th, td {
+        padding: 8px 10px;
+        border-bottom: 1px solid #ddd;
+        text-align: left;
+        font-size: 14px;
+    }
+    .empty {
+        color: #888;
+        font-size: 14px;
+    }
+</style>
+{% endblock %}
