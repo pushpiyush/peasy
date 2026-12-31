@@ -1,9 +1,14 @@
 {% extends 'events/layout.html' %}
 
 {% block content %}
-    <h1>Events</h1>
-    <p>Welcome to the Events page!</p>
-    <div id="events">
+<div id="hero">
+    <h1 id="title">Eventsboard</h1>
+    <form id="search">
+        <input type="search" id="search" name="q" placeholder="Search by title, club" required />
+        <button type="submit">🔍</button>
+    </form>
+</div>
+<div id="events">
     {% for event in page_obj %}
     <a href="{% url 'event_detail' event.id %}" class="event-card">
         <h2>
@@ -18,26 +23,34 @@
         </pre>
     </a>
     {% empty %}
-        <p>No upcoming events.</p>
+    <p>No upcoming events.</p>
     {% endfor %}
-    </div>
-    {% if page_obj.has_other_pages %}
-    <div style="display: flex; justify-content: space-around;">
+</div>
+{% if page_obj.has_other_pages %}
+<div style="display: flex; justify-content: space-around;">
     {% if page_obj.has_previous %}<a href="?page={{ page_obj.previous_page_number }}">Previous</a>{% endif %}
     {% for i in page_obj.paginator.page_range %}
-     {% if i == page_obj.number %}
-        <a href="?page={{ i }}" style="color: black;">{{ i }}</a>
+    {% if i == page_obj.number %}
+    <a href="?page={{ i }}" style="color: black;">{{ i }}</a>
     {% else %}
-        <a href="?page={{ i }}">{{ i }}</a>
+    <a href="?page={{ i }}">{{ i }}</a>
     {% endif %}
     {% endfor %}
     {% if page_obj.has_next %}<a href="?page={{ page_obj.next_page_number }}">Next</a>{% endif %}
-    </div>
-    {% endif %}
+</div>
+{% endif %}
 {% endblock %}
 
 {% block style %}
 <style>
+    #hero {
+        display: flex;
+        align-items: center;
+    }
+    #title {
+        margin: 10px;
+    }
+
     .event-card {
         display: inline-block;
         width: 400px;

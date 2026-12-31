@@ -1,40 +1,184 @@
 {% extends "events/layout.html" %}
+{% load static %}
 
 {% block content %}
+<div id="hero">
+    <h2 id="title">Clubs</h2>
+    <div class="hero-actions">
+        <label class="verified-filter">
+            <input type="checkbox" id="verified_only"> Verified only
+        </label>
+        {% if user.is_authenticated %}
+            <a href="{% url 'create_club' %}" id="create_club">+ Create club</a>
+        {% endif %}
+    </div>
+</div>
 
-<section>
-{% for club in clubs %}
-<a href="{% url 'club_detail' club.id %}" class="clubs_card">
-        <pre>
-            Title: {{ club.name }} {% if club.is_verified %} 🔹 {% endif %}
-            Des: {{ club.description }}
-            Owner: {{ club.owner }}
-            {% if club.organisers %}
-            Organisers: {{ club.organisers.count }}
-            {% endif %}
-            {% if club.members %}
-            Members: {{ club.members.count }}
-            {% endif %}
-        </pre>
-</a>
-{% endfor %}
+{% if my_clubs %}
+<section class="clubs-section">
+    <h3 class="section-title">My clubs</h3>
+    <div class="clubs-grid">
+        {% for club in my_clubs %}
+            <a href="{% url 'club_detail' club.id %}" class="clubs_card" data-verified="{% if club.is_verified %}true{% else %}false{% endif %}">
+                <div class="card-body">
+                    <div class="card-header">
+                        <h4>{{ club.name }}</h4>
+                        {% if club.is_verified %}
+                            <img src="{% static 'events/icons/verified.png' %}" alt="Verified" class="verified-icon">
+                        {% endif %}
+                    </div>
+                    <p class="card-desc">{{ club.description|truncatewords:25 }}</p>
+                </div>
+            </a>
+        {% endfor %}
+    </div>
+    <p class="no-match" hidden>No verified clubs here.</p>
 </section>
+{% endif %}
+
+<section class="clubs-section">
+    <h3 class="section-title">All clubs</h3>
+    <div class="clubs-grid">
+        {% for club in clubs %}
+            <a href="{% url 'club_detail' club.id %}" class="clubs_card" data-verified="{% if club.is_verified %}true{% else %}false{% endif %}">
+                <div class="card-body">
+                    <div class="card-header">
+                        <h4>{{ club.name }}</h4>
+                        {% if club.is_verified %}
+                            <img src="{% static 'events/icons/verified.png' %}" alt="Verified" class="verified-icon">
+                        {% endif %}
+                    </div>
+                    <p class="card-desc">{{ club.description|truncatewords:25 }}</p>
+                </div>
+            </a>
+        {% empty %}
+            <p>No clubs have been created yet.</p>
+        {% endfor %}
+    </div>
+    {% if clubs %}
+        <p class="no-match" hidden>No verified clubs here.</p>
+    {% endif %}
+</section>
+
+<script>
+    document.querySelector('#verified_only').addEventListener('change', event => {
+        document.querySelectorAll('.clubs-section').forEach(section => {
+            const cards = section.querySelectorAll('.clubs_card');
+            cards.forEach(card => {
+                card.hidden = event.target.checked && card.dataset.verified !== 'true';
+            });
+            const message = section.querySelector('.no-match');
+            if (message) {
+                message.hidden = [...cards].some(card => !card.hidden);
+            }
+        });
+    });
+</script>
 {% endblock %}
 
 {% block style %}
-
 <style>
+    #hero {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin: 15px 15px 32px;
+    }
+    #title {
+        margin: 0;
+        font-size: 32px;
+        font-weight: 700;
+        color: #0E0E12;
+    }
+    .hero-actions {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+    }
+    .verified-filter {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        margin: 0;
+        font-size: 14px;
+        font-weight: 400;
+    }
+    .verified-filter input {
+        accent-color: #FF5A5F;
+    }
+    #create_club {
+        padding: 9px 16px;
+        border-radius: 6px;
+        background: #D9363E;
+        color: #fff;
+        font-size: 14px;
+        font-weight: 500;
+        text-decoration: none;
+        transition: background 0.2s;
+    }
+    #create_club:hover {
+        background: #B9282F;
+    }
+    .clubs-section {
+        margin: 0 15px 32px;
+    }
+    .section-title {
+        margin: 0 0 14px;
+        font-size: 18px;
+        font-weight: 600;
+    }
+    .clubs-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr));
+        gap: 20px;
+    }
     .clubs_card {
-        display: inline-block;
-        width: 400px;
-        max-width: 100%;
-        min-height: 200px;
-        border: 1px solid;
-        margin: 10px;
-        padding: 5px 8px;
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+        min-height: 150px;
+        border: 1px solid #ddd;
+        border-radius: 8px;
+        text-decoration: none;
+        color: inherit;
+        transition: border-color 0.2s;
+    }
+    .clubs_card[hidden] {
+        display: none;
+    }
+    .clubs_card:hover {
+        border-color: #FF5A5F;
         text-decoration: none;
         color: inherit;
     }
+    .card-body {
+        padding: 20px;
+    }
+    .card-header {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+    }
+    .card-header h4 {
+        min-width: 0;
+        margin: 0;
+        font-size: 18px;
+        font-weight: 600;
+        overflow-wrap: anywhere;
+    }
+    .verified-icon {
+        flex-shrink: 0;
+        width: 16px;
+        height: 16px;
+    }
+    .card-desc {
+        margin: 8px 0 0;
+        color: #555;
+        font-size: 14px;
+        line-height: 1.6;
+        overflow-wrap: anywhere;
+    }
 </style>
-
 {% endblock %}
