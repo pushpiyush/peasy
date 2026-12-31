@@ -239,10 +239,10 @@ class EventManagementTests(Base):
 class ClubTests(Base):
     def test_create_sets_owner_and_members(self):
         self.client.force_login(self.other)
-        self.client.post(reverse('create_club'), {'name': 'Chess', 'members': [self.student.id]})
+        self.client.post(reverse('create_club'), {'name': 'Chess'})
         club = Club.objects.get(name='Chess')
         self.assertEqual(club.owner, self.other)
-        self.assertEqual(list(club.members.all()), [self.student])
+        self.assertEqual(list(club.members.all()), [self.other])
         self.assertFalse(club.is_verified)
 
     def test_only_owner_can_manage(self):

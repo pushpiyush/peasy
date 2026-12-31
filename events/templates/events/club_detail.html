@@ -2,11 +2,17 @@
 
 {% block content %}
 <div>
-    {% if user.is_authenticated and club.owner == user %}
+    {% if is_owner %}
         <a href="{% url 'manage_club' club.id %}">Edit</a>
+    {% endif %}
+    {% if can_create_event %}
+        <a href="{% url 'create_event' %}">New Event</a>
     {% endif %}
 </div>
 
+{% for message in messages %}
+    <p {% if message.tags == 'error' %} style="color: red;" {% else %} style="color: green;" {% endif %}>{{ message }}</p>
+{% endfor %}
 
 <h1>{{ club.name }} {% if club.is_verified %} 🔹 {% endif %} </h1>
 <div>{{ club.description }}</div>
@@ -14,14 +20,68 @@
     <strong>Owner:</strong><br> {{ club.owner }}</div>
 <div style="margin: 10px;">
     <strong>Organiser(s):</strong><br>
-    {% for organiser in club.organisers.all %} {{organiser.name}} <br>{% empty %} No organisers assigned. {% endfor %} </div>
+    {% for organiser in organisers %}
+        {{organiser.name}}
+        {% if is_owner and organiser != club.owner %}
+            <form method="POST" action="{% url 'club_members' club.id %}" class="member-form">
+                {% csrf_token %}
+                <input type="hidden" name="user_id" value="{{ organiser.id }}">
+                <button type="submit" name="task" value="remove_organiser">Remove organiser</button>
+            </form>
+        {% endif %}
+        <br>
+    {% empty %} No organisers assigned. {% endfor %} </div>
 <div style="margin: 10px"><strong>Member(s): </strong><br>
-     {% for member in club.members.all %} {{member.name}} <br> {% empty %} No members assigned. {% endfor %} </div>
+    {% for member in members %}
+        {{member.name}}
+        {% if is_owner and member != club.owner %}
+            ({{ member.username }})
+            <form method="POST" action="{% url 'club_members' club.id %}" class="member-form">
+                {% csrf_token %}
+                <input type="hidden" name="user_id" value="{{ member.id }}">
+                {% if member not in organisers %}
+                    <button type="submit" name="task" value="add_organiser">Make organiser</button>
+                {% endif %}
+                <button type="submit" name="task" value="transfer">Make owner</button>
+                <button type="submit" name="task" value="remove">Remove</button>
+            </form>
+        {% endif %}
+        <br>
+    {% empty %} No members assigned. {% endfor %} </div>
+
+{% if is_owner %}
+    <form method="POST" action="{% url 'club_members' club.id %}" style="margin: 10px;">
+        {% csrf_token %}
+        <input type="hidden" name="task" value="add">
+        <input type="text" name="identifier" placeholder="Roll number, username or email" required>
+        <button type="submit">Add member</button>
+    </form>
+{% endif %}
 
 <br>
 <hr>
-<h2>Events</h2>
-{% for event in events %}
+<h2>Upcoming Events</h2>
+{% for event in upcoming_events %}
+    <a href="{% url 'event_detail' event.id %}" class="event-card" {% if not event.registration_open %} {% endif %}>
+        <h2>
+            {{ event.id }}
+            <span {% if event.is_cancelled %}{% endif %}>{{ event.title }}</span>
+        </h2>
+        <pre>
+            {{ event.description}}
+            Club: {{ event.club.name }}
+            Start: {{ event.starts_at}}
+            End: {{event.ends_at}}
+            Registration Deadline: {{ event.registration_deadline }}
+            Seat Limit: {{ event.seat_limit }}
+        </pre>
+    </a>
+    {% empty %}
+    <p>No upcoming events.</p>
+    {% endfor %}
+
+<h2>Past Events</h2>
+{% for event in past_events %}
     <a href="{% url 'event_detail' event.id %}" class="event-card" {% if not event.registration_open %} style="border-color: #DC143C;" {% endif %}>
         <h2>
             {{ event.id }}
@@ -36,6 +96,8 @@
             Seat Limit: {{ event.seat_limit }}
         </pre>
     </a>
+    {% empty %}
+    <p>No past events.</p>
     {% endfor %}
 
 <style>
@@ -49,6 +111,9 @@
         padding: 5px 8px;
         text-decoration: none;
         color: inherit;
+    }
+    .member-form {
+        display: inline;
     }
 </style>
 {% endblock %}

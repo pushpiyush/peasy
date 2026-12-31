@@ -1,5 +1,6 @@
 import uuid
 from datetime import timedelta
+from django.contrib import messages
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
 from django.http import HttpResponse, JsonResponse
@@ -9,8 +10,9 @@ from django.contrib.auth.decorators import login_required
 from django.views.decorators.http import require_POST
 from django.utils import timezone
 from django.db import transaction
+from django.db.models import Q
 from .forms import SignUpForm, EventForm, EventEditForm, ClubForm
-from .models import Event, Registration, CheckIn, Club
+from .models import Event, Registration, CheckIn, Club, User
 
 
 # helper function
@@ -154,10 +156,10 @@ def ticket_detail(request, ticket_code):
 
 
 def clubs(request):
-    clubs = Club.objects.all()
+    clubs = Club.objects.order_by('-is_verified', 'name')
     my_clubs = None
     if request.user.is_authenticated:
-        my_clubs = Club.objects.filter(owner = request.user)
+        my_clubs = clubs.filter(Q(owner=request.user) | Q(members=request.user) | Q(organisers=request.user)).distinct()
     return render(request, 'events/clubs.html', {'clubs': clubs, 'my_clubs': my_clubs})
 
 
@@ -169,7 +171,7 @@ def create_club(request ):
             club = form.save(commit=False)
             club.owner = request.user
             club.save()
-            form.save_m2m()
+            club.members.add(request.user)
             return redirect('club_detail', club_id=club.id)
     else:
         form = ClubForm()
@@ -178,10 +180,17 @@ def create_club(request ):
 
 def club_detail(request, club_id ):
     club = get_object_or_404(Club, id=club_id)
-    events = club.events.order_by("registration_deadline", "starts_at")
+    now = timezone.now()
+    organisers = club.organisers.all()
+    is_owner = club.owner == request.user
     return render(request, "events/club_detail.html", {
         'club': club,
-        'events': events
+        'upcoming_events': club.events.filter(ends_at__gte=now).order_by('starts_at', 'id'),
+        'past_events': club.events.filter(ends_at__lt=now).order_by('-starts_at', 'id'),
+        'members': club.members.order_by('name'),
+        'organisers': organisers,
+        'is_owner': is_owner,
+        'can_create_event': is_owner or request.user in organisers
     })
 
 
@@ -208,6 +217,57 @@ def manage_club(request, club_id ):
 
     return render(request, 'events/create_club.html', {'form': form})
 
+
+@login_required
+@require_POST
+def club_members(request, club_id ):
+    task = request.POST.get('task')
+    with transaction.atomic():
+        club = get_object_or_404(Club.objects.select_for_update(), id=club_id)
+        if club.owner != request.user:
+            raise PermissionDenied
+        if task == 'add':
+            value = request.POST.get('identifier', '').strip()
+            users = []
+            if value:
+                users = list(User.objects.filter(Q(roll__iexact=value) | Q(username__iexact=value) | Q(email__iexact=value))[:2])
+            if not users:
+                messages.error(request, 'No user is found with that roll number, username or email.')
+            elif len(users) > 1:
+                messages.error(request, 'More than one user matches.')
+            else:
+                club.members.add(users[0])
+                messages.success(request, f'{users[0].name} added.')
+        else:
+            try:
+                user_id = int(request.POST.get('user_id', ''))
+            except ValueError:
+                return HttpResponse('Invalid user.', status=401)
+            user = get_object_or_404(User, id=user_id)
+
+            if user == club.owner:
+                messages.error(request, 'You are the owner. Transfer ownership first.')
+            elif task == 'remove':
+                club.members.remove(user)
+                club.organisers.remove(user)
+                messages.success(request, f'{user.name} removed.')
+            elif task == 'remove_organiser':
+                club.organisers.remove(user)
+                messages.success(request, f'{user.name} is no longer an organiser.')
+            elif not club.members.filter(id=user.id).exists():
+                messages.error(request, f'{user.name} is not a member.')
+            elif task == 'add_organiser':
+                club.organisers.add(user)
+                messages.success(request, f'{user.name} is now an organiser.')
+            elif task == 'transfer':
+                club.members.add(club.owner)
+                club.owner = user
+                club.save()
+                messages.success(request, f'{user.name} is now the owner.')
+            else:
+                return HttpResponse('Invalid action', status=401)
+
+    return redirect('club_detail', club_id=club.id)
 
 
 def dashboard(request ):

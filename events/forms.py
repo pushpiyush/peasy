@@ -59,5 +59,5 @@ class ClubForm(forms.ModelForm ):
     class Meta:
         model = Club
         fields = [
-            'name', 'description', 'organisers', 'members'
+            'name', 'description'
         ]

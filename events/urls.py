@@ -13,6 +13,7 @@ urlpatterns = [
     path('clubs/new', views.create_club, name='create_club' ),
     path('clubs/<int:club_id>/', views.club_detail, name='club_detail' ),
     path('clubs/<int:club_id>/manage', views.manage_club, name='manage_club' ),
+    path('clubs/<int:club_id>/members', views.club_members, name='club_members' ),
     path('dashboard/', views.dashboard, name='dashboard'),
     path('accounts/signup/', views.signup, name='signup'),
     path('api/register_event/', views.register_event, name='register_event'),
