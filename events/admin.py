@@ -7,6 +7,18 @@ class UserDetail(UserAdmin):
     list_display = ("id", "name", "username")
     fieldsets = UserAdmin.fieldsets + (("Student", {"fields": ("name", "roll")}),)
     add_fieldsets = UserAdmin.add_fieldsets + (("Student", {"fields": ("name", "email", "roll")}),)
+    
+    def delete_model(self, request, obj):
+        events = list(Event.objects.filter(registrations__student=obj))
+        super().delete_model(request, obj)
+        for event in events:
+            promote_waitlist(event)
+
+    def delete_queryset(self, request, queryset):
+        events = list(Event.objects.filter(registrations__student__in=queryset).distinct())
+        super().delete_queryset(request, queryset)
+        for event in events:
+            promote_waitlist(event)
 
 
 class ClubDetail(admin.ModelAdmin ):

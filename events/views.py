@@ -312,6 +312,7 @@ def dashboard(request ):
             club.role = 'Organiser'
         else:
             club.role = 'Member'
+
     managed = Club.objects.filter(Q(owner=request.user) | Q(organisers=request.user))
     events = Event.objects.filter(club__in=managed).select_related('club').annotate(
         registered_count=Count('registrations', filter=Q(registrations__status='registered')),
@@ -322,8 +323,8 @@ def dashboard(request ):
     return render(request, 'events/dashboard.html', {
         'my_clubs': my_clubs,
         'can_create_event': managed.exists(),
-        'upcoming_events': events.filter(ends_at__gte=now),
-        'past_events': events.filter(ends_at__lt=now)
+        'upcoming_events': events.filter(ends_at__gte=now).order_by('starts_at', 'id'),
+        'past_events': events.filter(ends_at__lt=now).order_by('-starts_at', 'id')
     })
 
 
@@ -334,7 +335,7 @@ def attendees(request, event_id):
         raise PermissionDenied
 
     registrations = event.registrations.select_related('student', 'checkin')
-    register = registrations.filter(status='registered')
+    register = registrations.filter(status='registered').order_by('student__name')
     waitlist = registrations.filter(status='waitlisted').order_by('queued_at')
     return render(request, 'events/attendees.html', {
         'event': event,

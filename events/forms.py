@@ -17,6 +17,12 @@ class SignUpForm(UserCreationForm):
             raise forms.ValidationError("This email already registered" )
         return email
 
+    def clean_roll(self):
+        roll = self.cleaned_data["roll"]
+        if User.objects.filter(roll__iexact=roll).exists():
+            raise forms.ValidationError("This roll number is already registered")
+        return roll
+
 class EventForm(forms.ModelForm ):
     class Meta:
         model = Event

@@ -6,7 +6,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 
 <div>
-    {% if event.created_by == user or event.club.owner == user or user in event.club.organisers.all %}
+    {% if event.club.owner == user or user in event.club.organisers.all %}
         <a href="{% url 'edit_event' event.id %}">Edit</a>
         <a href="{% url 'scanner' event.id %}">Scan</a>
         <a href="{% url 'attendees' event.id %}">Attendees</a>
@@ -90,11 +90,10 @@
 
 <button id="rgst_btn"
 data-task="{% if status == 'registered' or status == 'waitlisted' %}cancel{% else %}register{% endif %}"
-{% if event.is_cancelled or event.has_started %}disabled
+{% if event.is_cancelled %}disabled
 {% elif status != "registered" and status != "waitlisted" and not event.registration_open %}disabled
 {% endif %}>
     {% if event.is_cancelled %}Event Cancelled
-    {% elif event.has_started %}Event Started
     {% elif status == "registered" %}Cancel Registration
     {% elif status == "waitlisted" %}Cancel Waitlist
     {% elif event.registration_upcoming %}Registration Not Open Yet
@@ -176,6 +175,8 @@ button.addEventListener("click", async () => {
             } else if (data.status === "waitlisted") {
                 button.textContent = "Cancel Waitlist";
             } else {
+            // what if the user cancels after the registrations deadline has passed.
+            // he should not be able to register again.
                 button.textContent = data.seats_left > 0 ? "Register" : "Join Waitlist";
             }
 
