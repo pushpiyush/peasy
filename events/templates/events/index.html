@@ -2,10 +2,8 @@
 
 {% block content %}
 <div id="hero">
-    <h1 id="title">Eventsboard</h1>
     <form id="search" method="get" action="{% url 'index' %}">
         <input type="search" id="search_box" name="q" placeholder="Search by title, club, venue" value="{{ q }}" />
-        <button type="submit">🔍</button>
 
         <select name="category" id="category">
             <option value="">All categories</option>
@@ -137,18 +135,18 @@
     }
     #search input, #search select {
         padding: 6px 8px;
-        border-radius: 6px;
         border: 1px solid #ccc;
+        border-radius: var(--radius-control);
         max-width: 100%;
     }
     #search button {
         border: 1px solid #ccc;
         cursor: pointer;
         padding: 6px 10px;
-        border-radius: 6px;
         background: #fff;
     }
     #search_box {
+        height: 48px;
         width: 260px;
     }
 

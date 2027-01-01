@@ -1,0 +1,34 @@
+:root {
+  --bg: #EEF0FB;
+  --surface: #FFFFFF;
+  --text: #121433;
+  --muted: #4A4F78;
+  --input-border: #C4C8E6;
+  --card-border: #DADDF2;
+  --ticket-dash: #B4B8DC;
+  --date-stub: #DDE1FF;
+  --accent: #2B36D9;
+  --accent-circle-light: #5A66DE;
+  --accent-circle-dark: #1F28A8;
+  --lime: #C9F25A;
+  --nav-bg: #121433;
+  --shadow-card: 0 8px 22px rgba(18, 20, 51, 0.09);
+
+  --green-fg: #146C43;
+  --green-bg: #CDE8D9;
+  --amber-fg: #8A5300;
+  --amber-bg: #F3E2C0;
+  --red-fg: #B3261E;
+  --red-bg: #F4D3D1;
+
+  --ticket-reg: #D5F2E3;
+  --ticket-wait: #FCEFD2;
+  --ticket-cancel: #FADDDB;
+
+  --radius-card: 20px;
+  --radius-banner: 24px;
+  --radius-control: 10px;
+  --radius-pill: 22px;
+}
+
+/* write values of dark theme as well */
