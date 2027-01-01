@@ -1,0 +1,32 @@
+{% extends "events/layout.html" %}
+
+{% block content %}
+
+<div>
+    <p>Username: {{ user.username }}</p>
+    <p>Name: {{ user.name }}</p>
+    <p>Email: {{ user.email }}</p>
+    <p>Roll Number: {{ user.roll }}</p>
+</div>
+
+
+<form method="POST" action="{% url 'logout' %}">
+    {% csrf_token %}
+    <button type="submit" class="log-out">Log Out</button>
+</form>
+{% endblock %}
+
+{% block style %}
+<style>
+    .log-out {
+        height: 48px;
+        border-radius: var(--radius-control);
+        padding: 6px 8px;
+        background-color: var(--surface);
+        cursor: pointer;
+        border: 1px solid var(--input-border);
+        font-weight:500;
+        color: var(--text);
+    }
+</style>
+{% endblock %}

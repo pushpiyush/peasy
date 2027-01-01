@@ -185,7 +185,7 @@
             <ul class="profile-links">
                 {% if user.is_authenticated %}
                 <li>
-                    <a href="#" class="profile" title="{{user.name}}" aria-label="Profile">
+                    <a href="{% url 'profile' %}" class="profile" title="{{user.name}}" aria-label="Profile">
                         <span>{{ user.name|default:user.username|slice:":1"|upper }}</span>
                         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"></circle><path d="M4 21c0-4 4-6 8-6s8 2 8 6"></path></svg>
                     </a>
@@ -227,12 +227,3 @@
 </body>
 
 </html>
-
-
-
-<!-- <form method="POST" action="{% url 'logout' %}">
-                {% csrf_token %}
-                <button type="submit">Log Out</button>
-            </form>
-            <a href="{% url 'create_club' %}">Create Club</a>
-            <a href="{% url 'create_event' %}">Create Event</a> -->

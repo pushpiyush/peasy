@@ -178,10 +178,6 @@ def tickets_list(request ):
     })
 
 
-def ticket_detail(request, ticket_code):
-    return HttpResponse(f"Ticket detail view for ticket code: {ticket_code}")
-
-
 def clubs(request):
     clubs = Club.objects.order_by('-is_verified', 'name')
     my_clubs = None
@@ -356,6 +352,11 @@ def signup(request ):
         form = SignUpForm( )
     return render(request, "registration/signup.html", {'form': form})
 
+
+@login_required
+def profile(request ):
+    user = User.objects.get(id=request.user.id)
+    return render(request, "registration/profile.html", {'user': user})
 
 # api
 @require_POST
