@@ -1,5 +1,5 @@
 {% extends 'events/layout.html' %}
-
+{% load static %}
 {% block content %}
 <div id="hero">
     <form id="search" method="get" action="{% url 'index' %}">
@@ -22,19 +22,29 @@
     </form>
 </div>
 <div id="results">
-<div id="events">
-    {% for event in page_obj %}
-    <a href="{% url 'event_detail' event.id %}" class="event-card">
-        <h2>
-            {{ event.id }}
-            <span {% if event.is_cancelled %} style="color: red;" {% endif %}>{{ event.title }}</span>
-        </h2>
-        <pre>
-            {{ event.description}}
-            Club: {{ event.club.name }} {% if event.club.is_verified %} 🔹 {% endif %}
-            Date: {{ event.starts_at}}
-            Seat Limit: {{ event.seat_limit }}
-        </pre>
+    <div id="events">
+        {% for event in page_obj %}
+        <a href="{% url 'event_detail' event.id %}" class="event-card">
+        <div class="prim-detail">
+            <div class="event-category">{{ event.category | title }}</div>
+            <div class="event-title">{{ event.title }}</div>
+        </div>
+        <div class="sec-detail">
+            <div class="event-time"><b>2:50PM</b></div>
+            <div class="event-club-venu">
+                Parmarth • Sports Complex
+            </div>
+        </div>
+        <div class="ter-detail">
+            <div class="event-date">
+                <p class="event-day">{{ event.starts_at }}</p>
+                <p class="event-month">{{ event.starts_at }}</p>
+            </div>
+            <div class="event-status">
+                <p class="seat-count">{{ event.seat_limit }}</p>
+                <div class="seat-bar"></div>
+            </div>
+        </div>
     </a>
     {% empty %}
     <p>{% if is_filtered %}No events found.{% else %}No upcoming events.{% endif %}</p>
@@ -121,12 +131,11 @@
         display: flex;
         align-items: center;
     }
-    #title {
-        margin: 10px;
-    }
+
     #hero {
         flex-wrap: wrap;
     }
+
     #search {
         display: flex;
         flex-wrap: wrap;
@@ -151,15 +160,99 @@
     }
 
     .event-card {
+        background-color: var(--surface);
+        border-radius: var(--radius-card);
+        border: 1px solid var(--bg);
+        overflow: hidden;
+        width: 300px;
         display: inline-block;
         width: 400px;
         max-width: 100%;
         min-height: 200px;
-        border: 1px solid;
         margin: 10px;
-        padding: 5px 8px;
         text-decoration: none;
-        color: inherit;
+    }
+    .prim-detail {
+        height: 150px;
+        padding: 18px 18px 4px;
+        background: linear-gradient(
+            to top,
+            transparent 15%,
+            color-mix(in srgb, var(--green-fg) 88%, transparent) 68%,
+            var(--green-fg) 92%
+        );
+        position: relative;
+
+    }
+
+    .event-category {
+        font-weight: 700;
+        font-size: 12px;
+        padding: 5px 10px;
+        border-radius: 12px;
+        background-color: var(--surface);
+        display: inline-block;
+    }
+
+    .event-title {
+        font-family: 'Bricolage Grotesque', sans-serif;
+        font-size: 30px;
+        padding: 0 18px 4px;
+        position: absolute;
+        bottom: 0;
+        left: 0;
+    }
+
+    .sec-detail {
+        padding: 14px 18px;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        font-size: 14px;
+    }
+
+    .ter-detail {
+        border-top: 2px dashed var(--bg);
+        display: flex;
+        justify-content: space-between;
+    }
+
+    .event-date {
+        width: 84px;
+        border-right: 2px dashed var(--bg );
+        padding: 8px 0px;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        flex-direction: column;
+    }
+
+    .event-day {
+        font-weight: 800;
+        font-size: 24px;
+    }
+    .event-month {
+        font-weight: 700;
+        font-size: 12px;
+    }
+    .event-status {
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        align-items: flex-end;
+        padding: 12px 18px;
+        gap: 8px;
+    }
+    .seat-count {
+        display: block;
+        font-weight: 700;
+        font-size: 18px;
+    }
+    .seat-bar {
+        height: 5px;
+        width: 130px; 
+        border-radius: 3px;
+        background-color: var(--red-fg);
     }
 </style>
 {% endblock %}
