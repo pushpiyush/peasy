@@ -26,19 +26,19 @@
         {% for event in page_obj %}
         <a href="{% url 'event_detail' event.id %}" class="event-card">
         <div class="prim-detail">
-            <div class="event-category">{{ event.category | title }}</div>
+            <div class="event-category">{{ event.category | upper }}</div>
             <div class="event-title">{{ event.title }}</div>
         </div>
         <div class="sec-detail">
-            <div class="event-time"><b>2:50PM</b></div>
+            <div class="event-time"><b>{{ event.starts_at | date:"h:i A"}}</b></div>
             <div class="event-club-venu">
-                Parmarth • Sports Complex
+                {{ event.club }} • {{ event.venue }}
             </div>
         </div>
         <div class="ter-detail">
             <div class="event-date">
-                <p class="event-day">{{ event.starts_at }}</p>
-                <p class="event-month">{{ event.starts_at }}</p>
+                <p class="event-day">{{ event.starts_at | date:"d"}}</p>
+                <p class="event-month">{{ event.starts_at | date:"M" }}</p>
             </div>
             <div class="event-status">
                 <p class="seat-count">{{ event.seat_limit }}</p>
@@ -171,6 +171,7 @@
         min-height: 200px;
         margin: 10px;
         text-decoration: none;
+        color: var(--text)
     }
     .prim-detail {
         height: 150px;
