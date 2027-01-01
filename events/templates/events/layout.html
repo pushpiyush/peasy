@@ -24,84 +24,144 @@
         body {
             font-family: 'DM Sans', sans-serif;
             background-color: var(--bg);
-            color: #222;
+            color: var(--text);
             min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        header,
+        main {
+            width: 100%;
+            max-width: 1216px;
+            margin: 0 auto;
         }
 
         header {
-            color: var(--text);
-            padding: 18px 40px;
+            padding: 22px 32px;
             display: flex;
             justify-content: space-between;
+            flex-wrap: wrap;
             align-items: center;
-            gap: 25px;
+            gap: 16px;
         }
 
         #masthead a {
+            font-family: 'Bricolage Grotesque', sans-serif;
             color: var(--text);
+            font-size: 34px;
             text-decoration: none;
-            font-size: 30px;
-            font-weight: 700;
-            font-family: system-ui, sans-serif;
-            letter-spacing: 0.5px;
+            font-weight: 800;
+        }
+        #masthead span{
+            color: var(--accent);
         }
 
         .navbar {
             display: flex;
-            gap: 1.5rem;
-            align-items: baseline;
-            justify-content: flex-end;
+            align-items: center;
+            gap: 30px;
         }
 
         .nav-links,
         .profile-links {
-            border-radius: 50%;
-            border: 1
             display: flex;
-            gap: 1.5rem;
             list-style: none;
             align-items: center;
+            gap: 30px;
         }
 
         .navbar a {
-            color: #FFF8F0;
             text-decoration: none;
-            font-size: 15px;
+            color: var(--text);
             font-weight: 500;
-            transition: color 0.2s;
             white-space: nowrap;
         }
 
         .navbar a:hover {
-            color: #FF5A5F;
+            text-decoration: underline;
+        }
+
+        .navbar a.active {
+            color: var(--accent);
+            font-weight: 700;
+        }
+
+        /* the round profil button */
+        .navbar a.profile {
+            width: 44px;
+            height: 44px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            border-radius: var(--radius-pill);
+            border: 1px solid var(--input-border);
+            background: var(--surface);
+            font-weight: 700;
+        }
+
+        .profile svg { display: none; }
+
+        /* bottom bar, only for phone */
+        .bottom-nav {
+            display: none;
         }
 
         main {
             /* width: min(1100px, 100%); */
-            margin: 35px auto;
-            padding: 25px;
+            flex: 1;
+            padding: 6px 32px 48px;
         }
 
         @media (max-width: 750px) {
             header {
-                padding: 15px 16px;
-                gap: 12px;
-                flex-direction: column;
-                align-items: flex-start;
+                padding: 18px 18px 0;
             }
 
-            .navbar {
-                align-self: stretch;
-                justify-content: space-between;
+            #masthead a {
+                font-size: 28px;
             }
 
-            header a {
-                font-size: 13px;
+            /* links go down in the bottom bar on mobile */
+            .nav-links {
+                display: none;
             }
+
+            .profile svg {
+                display: block;
+            }
+            .profile span { display: none; }
 
             main {
-                margin: 15px auto;
-                padding: 15px;
+                padding: 16px 18px;
+            }
+
+            .bottom-nav {
+                display: grid;
+                grid-auto-flow: column;
+                grid-auto-columns: 1fr;
+                position: sticky;
+                bottom: 0;
+                padding: 10px;
+                background: var(--nav-bg);
+                z-index: 10;
+            }
+
+            .bottom-nav a {
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                justify-content: center;
+                gap: 3px;
+                min-height: 44px;
+                color: #fff;
+                font-size: 13px;
+                text-decoration: none;
+            }
+
+            .bottom-nav a.active {
+                color: var(--lime);
+                font-weight: 700;
             }
         }
     </style>
@@ -112,19 +172,25 @@
 <body>
     <header>
         <div id="masthead">
-            <a href="{% url 'index' %}">peasy</a>
+            <a href="{% url 'index' %}">peasy<span>.</span></a>
         </div>
         <nav class="navbar">
             <ul class="nav-links">
-                <li><a href="{% url 'clubs' %}">Clubs</a></li>
+                <li><a href="{% url 'index' %}" {% if request.resolver_match.url_name == 'index' %}class="active"{% endif %}>Events</a></li>
+                <li><a href="{% url 'clubs' %}" {% if request.resolver_match.url_name == 'clubs' %}class="active"{% endif %}>Clubs</a></li>
                 {% if user.is_authenticated %}
-                <li><a href="{% url 'tickets_list' %}">My Tickets</a></li>
-                <li><a href="{% url 'dashboard' %}">Dashboard</a></li>
+                <li><a href="{% url 'tickets_list' %}" {% if request.resolver_match.url_name == 'tickets_list' %}class="active"{% endif %}>My Tickets</a></li>
+                <li><a href="{% url 'dashboard' %}" {% if request.resolver_match.url_name == 'dashboard' %}class="active"{% endif %}>Dashboard</a></li>
                 {% endif %}
             </ul>
             <ul class="profile-links">
                 {% if user.is_authenticated %}
-                <li><a href="#"> {{user.name}} </a></li>
+                <li>
+                    <a href="#" class="profile" title="{{user.name}}" aria-label="Profile">
+                        <span>{{ user.name|default:user.username|slice:":1"|upper }}</span>
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"></circle><path d="M4 21c0-4 4-6 8-6s8 2 8 6"></path></svg>
+                    </a>
+                </li>
                 {% else %}
                 <li><a href="{% url 'login' %}">Login</a> / <a href="{% url 'signup' %}">Signup</a></li>
                 {% endif %}
@@ -137,6 +203,28 @@
         {% endblock %}
 
     </main>
+
+    <!-- mobile navigaton -->
+    <nav class="bottom-nav">
+        <a href="{% url 'index' %}" {% if request.resolver_match.url_name == 'index' %}class="active"{% endif %}>
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9V6h18v3a3 3 0 0 0 0 6v3H3v-3a3 3 0 0 0 0-6z"></path></svg>
+            Events
+        </a>
+        <a href="{% url 'clubs' %}" {% if request.resolver_match.url_name == 'clubs' %}class="active"{% endif %}>
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3"></circle><path d="M3 20c0-3 3-5 6-5s6 2 6 5M16 5a3 3 0 0 1 0 6M18 15c2 1 3 3 3 5"></path></svg>
+            Clubs
+        </a>
+        {% if user.is_authenticated %}
+        <a href="{% url 'tickets_list' %}" {% if request.resolver_match.url_name == 'tickets_list' %}class="active"{% endif %}>
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="6" height="6"></rect><rect x="14" y="4" width="6" height="6"></rect><rect x="4" y="14" width="6" height="6"></rect><path d="M14 14h6v6h-6z"></path></svg>
+            Tickets
+        </a>
+        <a href="{% url 'dashboard' %}" {% if request.resolver_match.url_name == 'dashboard' %}class="active"{% endif %}>
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"></path></svg>
+            Dashboard
+        </a>
+        {% endif %}
+    </nav>
 </body>
 
 </html>
