@@ -1,119 +1,842 @@
 {% extends "events/layout.html" %}
+{% load static %}
 
 {% block content %}
-<div>
-    {% if is_owner %}
-        <a href="{% url 'manage_club' club.id %}">Edit</a>
-    {% endif %}
-    {% if can_create_event %}
-        <a href="{% url 'create_event' %}">New Event</a>
-    {% endif %}
+<div id="club_page">
+
+    {% for message in messages %}
+        <p {% if message.tags == 'error' %} style="color: red;" {% else %} style="color: green;" {% endif %}>{{ message }}</p>
+    {% endfor %}
+
+    <div id="banner">
+        <div class="banner-info">
+            <h1>
+                {{ club.name }}
+                {% if club.is_verified %}<img src="{% static 'events/icons/verified.svg' %}" alt="Verified" class="banner-tick">{% endif %}
+            </h1>
+            <p>{{ members|length }} member{{ members|length|pluralize }} • <span id="upcoming_total">0</span> upcoming</p>
+        </div>
+        {% if is_owner %}
+            <a href="{% url 'manage_club' club.id %}" id="edit_btn">Edit</a>
+        {% endif %}
+    </div>
+
+    <div id="tabs">
+        <button type="button" class="tab active" data-tab="events">Events</button>
+        <button type="button" class="tab" data-tab="people">People</button>
+        <button type="button" class="tab" data-tab="about">About</button>
+    </div>
+
+    <div class="panel" id="events">
+
+        <div class="group" id="coming_group">
+            <button type="button" class="group-head" aria-expanded="true">
+                <span>Coming up <span class="count">0</span></span>
+                <span class="arrow-box"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"></path></svg></span>
+            </button>
+            <div class="group-body">
+                {% for event in upcoming_events %}
+                {% if not event.has_started %}
+                <a href="{% url 'event_detail' event.id %}" class="event-card">
+                    <div class="prim-detail cat-{{ event.category }}">
+                        {% if event.image_url %}<img src="{{ event.image_url }}" alt="{{ event.title }}">{% endif %}
+                        <div class="prim-fade"></div>
+                        <div class="event-category">{{ event.category | upper }}</div>
+                        <div class="event-title">{{ event.title }}</div>
+                    </div>
+                    <div class="sec-detail">
+                        <div class="event-time">
+                            <img src="{% static 'events/icons/clock.svg' %}" alt="" class="meta-icon">
+                            <b>{{ event.starts_at | date:"h:i A" }}</b>
+                        </div>
+                        <div class="event-club-venu">
+                            {{ club.name }}
+                            {% if club.is_verified %}<img src="{% static 'events/icons/verified.svg' %}" alt="Verified" class="verified-icon">{% endif %}
+                            •
+                            <img src="{% static 'events/icons/venue.svg' %}" alt="" class="meta-icon">
+                            {{ event.venue }}
+                        </div>
+                    </div>
+                    <div class="ter-detail">
+                        <div class="event-date">
+                            <p class="event-day">{{ event.starts_at | date:"d" }}</p>
+                            <p class="event-month">{{ event.starts_at | date:"M" | upper }}</p>
+                        </div>
+                        <div class="event-status">
+                            {% include "events/index.html#seats" %}
+                        </div>
+                    </div>
+                </a>
+                {% endif %}
+                {% endfor %}
+                <p class="empty" hidden>No upcoming events.</p>
+            </div>
+        </div>
+
+        <div class="group" id="now_group">
+            <button type="button" class="group-head" aria-expanded="true">
+                <span>Happening now <span class="count">0</span></span>
+                <span class="arrow-box"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"></path></svg></span>
+            </button>
+            <div class="group-body">
+                {% for event in upcoming_events %}
+                {% if event.has_started %}
+                <a href="{% url 'event_detail' event.id %}" class="live-card">
+                    <div class="live-date">
+                        <b class="event-day">{{ event.starts_at | date:"d" }}</b>
+                        <b class="event-month">{{ event.starts_at | date:"M" | upper }}</b>
+                    </div>
+                    <div class="live-info">
+                        <b class="live-title">{{ event.title }}</b>
+                        <span>{{ event.starts_at | date:"h:i A" }} • {{ event.venue }}</span>
+                        {% include "events/index.html#seats" %}
+                    </div>
+                </a>
+                {% endif %}
+                {% endfor %}
+                <p class="empty" hidden>Nothing is happening right now.</p>
+            </div>
+        </div>
+
+        <div class="group" id="past_group">
+            <button type="button" class="group-head" aria-expanded="true">
+                <span>Past <span class="count">0</span></span>
+                <span class="arrow-box"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"></path></svg></span>
+            </button>
+            <div class="group-body">
+                {% if past_events %}
+                <div class="box">
+                    {% for event in past_events %}
+                    <a href="{% url 'event_detail' event.id %}" class="past-row">
+                        <b>{{ event.title }} {% if event.is_cancelled %}<span class="cancel-text">(Cancelled)</span>{% endif %}</b>
+                        <span>{{ event.starts_at | date:"d M" }}</span>
+                    </a>
+                    {% endfor %}
+                </div>
+                {% endif %}
+                <p class="empty" hidden>No past events.</p>
+            </div>
+        </div>
+
+        {% if can_create_event %}
+            <a href="{% url 'create_event' %}" id="new_event">+ New event</a>
+        {% endif %}
+    </div>
+
+    <div class="panel" id="people" hidden>
+        <div id="owner_card">
+            <div class="owner-top">
+                <span class="avatar">{% with words=club.owner.name.split %}{{ words.0|slice:":1"|upper }}{{ words.1|slice:":1"|upper }}{% endwith %}</span>
+                <div>
+                    <p class="owner-label">OWNER</p>
+                    <p class="owner-name">{{ club.owner.name }}</p>
+                </div>
+            </div>
+            {% if is_owner %}
+                <div class="owner-contact">{{ club.owner.roll }} • @{{ club.owner.username }} • {{ club.owner.email }}</div>
+            {% endif %}
+        </div>
+
+        <h2>Organisers <span class="count" id="org_count">0</span></h2>
+        <div class="box" id="org_list">
+            {% for organiser in organisers %}
+            {% if organiser != club.owner %}
+            <div class="person">
+                <div class="person-row">
+                    <span class="avatar">{% with words=organiser.name.split %}{{ words.0|slice:":1"|upper }}{{ words.1|slice:":1"|upper }}{% endwith %}</span>
+                    <div class="person-info">
+                        <b>{{ organiser.name }}</b>
+                        {% if is_owner %}
+                            <p>{{ organiser.roll }} • @{{ organiser.username }}<br>{{ organiser.email }}</p>
+                        {% endif %}
+                    </div>
+                    {% if is_owner %}
+                        <button type="button" class="dots" aria-label="Manage {{ organiser.name }}">⋯</button>
+                    {% endif %}
+                </div>
+                {% if is_owner %}
+                <form method="POST" action="{% url 'club_members' club.id %}#people" class="member-form" hidden>
+                    {% csrf_token %}
+                    <input type="hidden" name="user_id" value="{{ organiser.id }}">
+                    <button type="submit" name="task" value="remove_organiser">Remove organiser</button>
+                    <button type="submit" name="task" value="transfer" onclick="return confirm('Transfer ownership? You will no longer be the owner.')">Make owner</button>
+                    <button type="submit" name="task" value="remove" class="danger" onclick="return confirm('Remove this member?')">Remove</button>
+                </form>
+                {% endif %}
+            </div>
+            {% endif %}
+            {% endfor %}
+            <p class="empty" hidden>No organisers assigned.</p>
+        </div>
+
+        <h2>Members <span class="count" id="mem_count">0</span></h2>
+        <div class="box" id="mem_list">
+            {% for member in members %}
+            {% if member != club.owner and member not in organisers %}
+            <div class="person">
+                <div class="person-row">
+                    <span class="avatar">{% with words=member.name.split %}{{ words.0|slice:":1"|upper }}{{ words.1|slice:":1"|upper }}{% endwith %}</span>
+                    <div class="person-info">
+                        <b>{{ member.name }}</b>
+                        {% if is_owner %}
+                            <p>{{ member.roll }} • @{{ member.username }}<br>{{ member.email }}</p>
+                        {% endif %}
+                    </div>
+                    {% if is_owner %}
+                        <button type="button" class="dots" aria-label="Manage {{ member.name }}">⋯</button>
+                    {% endif %}
+                </div>
+                {% if is_owner %}
+                <form method="POST" action="{% url 'club_members' club.id %}#people" class="member-form" hidden>
+                    {% csrf_token %}
+                    <input type="hidden" name="user_id" value="{{ member.id }}">
+                    <button type="submit" name="task" value="add_organiser">Make organiser</button>
+                    <button type="submit" name="task" value="transfer" onclick="return confirm('Transfer ownership? You will no longer be the owner.')">Make owner</button>
+                    <button type="submit" name="task" value="remove" class="danger" onclick="return confirm('Remove this member?')">Remove</button>
+                </form>
+                {% endif %}
+            </div>
+            {% endif %}
+            {% endfor %}
+            <p class="empty" hidden>No members assigned.</p>
+        </div>
+
+        {% if is_owner %}
+            <form method="POST" action="{% url 'club_members' club.id %}#people" id="add_member">
+                {% csrf_token %}
+                <input type="hidden" name="task" value="add">
+                <b>Add a member</b>
+                <div>
+                    <input type="text" name="identifier" placeholder="Roll no, username or email" aria-label="Roll number, username or email" required>
+                    <button type="submit">Add</button>
+                </div>
+            </form>
+        {% endif %}
+    </div>
+
+    <div class="panel" id="about" hidden>
+        <div class="about-box">
+            <p class="club-desc">{{ club.description|default:"No description yet." }}</p>
+        </div>
+
+        {% if club.is_verified %}
+            <div class="about-box verified-box">
+                <img src="{% static 'events/icons/verified.svg' %}" alt="" class="about-tick">
+                <b>Verified club</b>
+            </div>
+        {% endif %}
+
+        <h2>Events so far</h2>
+        {% with upcoming_no=upcoming_events|length past_no=past_events|length %}
+        <div id="stats">
+            <div><p>{{ upcoming_no|add:past_no }}</p><span>Total</span></div>
+            <div><p>{{ upcoming_no }}</p><span>Upcoming or live</span></div>
+            <div><p>{{ past_no }}</p><span>Past</span></div>
+        </div>
+        {% endwith %}
+
+        <div class="cat-chips">
+            {% regroup club.events.all|dictsort:"category" by category as cat_groups %}
+            {% for group in cat_groups %}
+                <span class="cat-chip cat-{{ group.grouper }}">{{ group.grouper|title }} <span>{{ group.list|length }}</span></span>
+            {% endfor %}
+        </div>
+
+        <h2>Run by</h2>
+        <div class="box">
+            <div class="run-row">
+                <span>Owner</span>
+                <b>{{ club.owner.name }}</b>
+            </div>
+            {% for organiser in organisers %}
+            {% if organiser != club.owner %}
+            <div class="run-row">
+                <span>Organiser</span>
+                <b>{{ organiser.name }}</b>
+            </div>
+            {% endif %}
+            {% endfor %}
+        </div>
+    </div>
 </div>
 
-{% for message in messages %}
-    <p {% if message.tags == 'error' %} style="color: red;" {% else %} style="color: green;" {% endif %}>{{ message }}</p>
-{% endfor %}
+<script>
+    const tabs = document.querySelectorAll('.tab');
 
-<h1>{{ club.name }} {% if club.is_verified %} 🔹 {% endif %} </h1>
-<div>{{ club.description }}</div>
-<div style="margin: 10px;">
-    <strong>Owner:</strong><br> {{ club.owner }}</div>
-<div style="margin: 10px;">
-    <strong>Organiser(s):</strong><br>
-    {% for organiser in organisers %}
-        {{organiser.name}}
-        {% if is_owner and organiser != club.owner %}
-            <form method="POST" action="{% url 'club_members' club.id %}" class="member-form">
-                {% csrf_token %}
-                <input type="hidden" name="user_id" value="{{ organiser.id }}">
-                <button type="submit" name="task" value="remove_organiser">Remove organiser</button>
-            </form>
-        {% endif %}
-        <br>
-    {% empty %} No organisers assigned. {% endfor %} </div>
-<div style="margin: 10px"><strong>Member(s): </strong><br>
-    {% for member in members %}
-        {{member.name}}
-        {% if is_owner and member != club.owner %}
-            ({{ member.username }})
-            <form method="POST" action="{% url 'club_members' club.id %}" class="member-form">
-                {% csrf_token %}
-                <input type="hidden" name="user_id" value="{{ member.id }}">
-                {% if member not in organisers %}
-                    <button type="submit" name="task" value="add_organiser">Make organiser</button>
-                {% endif %}
-                <button type="submit" name="task" value="transfer" onclick="return confirm('Transfer ownership? You will no longer be the owner.')">Make owner</button>
-                <button type="submit" name="task" value="remove" onclick="return confirm('Remove this member?')">Remove</button>
-            </form>
-        {% endif %}
-        <br>
-    {% empty %} No members assigned. {% endfor %} </div>
+    function showTab(name) {
+        tabs.forEach(tab => {
+            tab.classList.toggle('active', tab.dataset.tab === name);
+        });
+        document.querySelectorAll('.panel').forEach(panel => {
+            panel.hidden = panel.id !== name;
+        });
+    }
 
-{% if is_owner %}
-    <form method="POST" action="{% url 'club_members' club.id %}" style="margin: 10px;">
-        {% csrf_token %}
-        <input type="hidden" name="task" value="add">
-        <input type="text" name="identifier" placeholder="Roll number, username or email" required>
-        <button type="submit">Add member</button>
-    </form>
-{% endif %}
+    tabs.forEach(tab => {
+        tab.addEventListener('click', () => {
+            showTab(tab.dataset.tab);
+            history.replaceState(null, '', '#' + tab.dataset.tab);
+        });
+    });
 
-<br>
-<hr>
-<h2>Upcoming Events</h2>
-{% for event in upcoming_events %}
-    <a href="{% url 'event_detail' event.id %}" class="event-card" {% if not event.registration_open %} style="border-color: #DC143C;" {% endif %}>
-        <h2>
-            {{ event.id }}
-            <span {% if event.is_cancelled %} style="color: red;" {% endif %}>{{ event.title }}</span>
-        </h2>
-        <pre>
-            {{ event.description}}
-            Club: {{ event.club.name }}
-            Start: {{ event.starts_at}}
-            End: {{event.ends_at}}
-            Registration Deadline: {{ event.registration_deadline }}
-            Seat Limit: {{ event.seat_limit }}
-        </pre>
-    </a>
-    {% empty %}
-    <p>No upcoming events.</p>
-    {% endfor %}
+    // open the tab which is in url, so it dosent jump back to events after adding member
+    const current = location.hash.slice(1);
+    if (['events', 'people', 'about'].includes(current)) {
+        showTab(current);
+    }
 
-<h2>Past Events</h2>
-{% for event in past_events %}
-    <a href="{% url 'event_detail' event.id %}" class="event-card" {% if not event.registration_open %} style="border-color: #DC143C;" {% endif %}>
-        <h2>
-            {{ event.id }}
-            <span {% if event.is_cancelled %} style="color: red;" {% endif %}>{{ event.title }}</span>
-        </h2>
-        <pre>
-            {{ event.description}}
-            Club: {{ event.club.name }}
-            Start: {{ event.starts_at}}
-            End: {{event.ends_at}}
-            Registration Deadline: {{ event.registration_deadline }}
-            Seat Limit: {{ event.seat_limit }}
-        </pre>
-    </a>
-    {% empty %}
-    <p>No past events.</p>
-    {% endfor %}
+    // count the cards of every group and open/close them
+    document.querySelectorAll('.group').forEach(group => {
+        const total = group.querySelectorAll('.event-card, .live-card, .past-row').length;
+        group.querySelector('.count').textContent = total;
+        group.querySelector('.empty').hidden = total > 0;
+        if (group.id === 'coming_group') {
+            document.querySelector('#upcoming_total').textContent = total;
+        }
 
+        const head = group.querySelector('.group-head');
+        const body = group.querySelector('.group-body');
+        head.addEventListener('click', () => {
+            body.hidden = !body.hidden;
+            head.setAttribute('aria-expanded', !body.hidden);
+            head.querySelector('path').setAttribute('d', body.hidden ? 'M6 9l6 6 6-6' : 'M6 15l6-6 6 6');
+        });
+    });
+
+    function countPeople(list, count) {
+        const total = document.querySelectorAll(list + ' .person').length;
+        document.querySelector(count).textContent = total;
+        document.querySelector(list + ' .empty').hidden = total > 0;
+    }
+    countPeople('#org_list', '#org_count');
+    countPeople('#mem_list', '#mem_count');
+
+    // three dots menu, only one open at a time
+    document.querySelectorAll('.dots').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const menu = btn.closest('.person').querySelector('.member-form');
+            const wasHiden = menu.hidden;
+            document.querySelectorAll('.member-form').forEach(form => form.hidden = true);
+            menu.hidden = !wasHiden;
+        });
+    });
+</script>
+{% endblock %}
+
+{% block style %}
 <style>
-    .event-card {
-        display: inline-block;
-        width: 500px;
-        max-width: 100%;
-        min-height: 200px;
-        border: 1px solid;
-        margin: 10px;
-        padding: 5px 8px;
+    #club_page {
+        max-width: 640px;
+        margin: 0 auto;
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+    }
+    .panel {
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+    }
+    /* display flex was showing the hidden ones also */
+    .panel[hidden], .group-body[hidden], .member-form[hidden] {
+        display: none;
+    }
+
+    #banner {
+        background: var(--nav-bg);
+        color: #fff;
+        border-radius: var(--radius-banner);
+        padding: 22px 20px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+    }
+    .banner-info { min-width: 0; overflow-wrap: anywhere; }
+    #banner h1 {
+        font-family: 'Bricolage Grotesque', sans-serif;
+        font-size: 32px;
+        line-height: 1.1;
+    }
+    .banner-tick {
+        width: 24px;
+        height: 24px;
+        vertical-align: middle;
+    }
+    #banner p {
+        margin-top: 6px;
+        font-size: 14px;
+        color: #C3C7F0;
+    }
+    #edit_btn {
+        min-height: 44px;
+        padding: 0 16px;
+        display: flex;
+        align-items: center;
+        border-radius: var(--radius-control);
+        background: var(--lime);
+        color: var(--text);
+        font-weight: 700;
+        font-size: 14px;
         text-decoration: none;
-        color: inherit;
+    }
+
+    #tabs {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 8px;
+    }
+    .tab {
+        min-height: 44px;
+        border-radius: var(--radius-control);
+        border: 1px solid var(--input-border);
+        background: var(--surface);
+        color: var(--text);
+        font: 700 14px 'DM Sans', sans-serif;
+        cursor: pointer;
+    }
+    .tab.active {
+        background: var(--text);
+        border-color: var(--text);
+        color: #fff;
+    }
+
+    .group, .group-body {
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+    }
+    .group-head {
+        min-height: 48px;
+        border: 0;
+        background: transparent;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        color: var(--text);
+        font: 800 22px 'Bricolage Grotesque', sans-serif;
+        text-align: left;
+        cursor: pointer;
+    }
+    .count {
+        font: 700 14px 'DM Sans', sans-serif;
+        color: var(--muted);
+    }
+    .arrow-box {
+        width: 42px;
+        height: 40px;
+        border-radius: var(--radius-control);
+        border: 1px solid var(--input-border);
+        background: var(--surface);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+    .empty {
+        color: var(--muted);
+        font-size: 14px;
+    }
+    .box .empty { padding: 16px 0; }
+
+    /* event card, same as home page mobile one */
+    .event-card {
+        display: block;
+        background: var(--surface);
+        border: 1px solid var(--card-border);
+        border-radius: var(--radius-card);
+        box-shadow: var(--shadow-card);
+        overflow: hidden;
+        text-decoration: none;
+        color: var(--text);
+    }
+    .prim-detail {
+        position: relative;
+        width: 100%;
+        height: 150px;
+    }
+    .prim-detail > img {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+    }
+    .prim-fade {
+        position: absolute;
+        inset: 0 0 -2px 0;
+        background: linear-gradient(to bottom, transparent 25%, rgba(255, 255, 255, 0.88) 68%, var(--surface) 92%);
+    }
+    .event-category {
+        position: absolute;
+        top: 16px;
+        left: 16px;
+        font-weight: 700;
+        font-size: 12px;
+        padding: 5px 10px;
+        border-radius: 12px;
+        background: var(--surface);
+    }
+    .event-title {
+        position: absolute;
+        bottom: 0;
+        left: 0;
+        right: 0;
+        padding: 0 18px 4px;
+        font-family: 'Bricolage Grotesque', sans-serif;
+        font-size: 30px;
+        font-weight: 800;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    .sec-detail {
+        padding: 14px 18px;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        font-size: 14px;
+        overflow-wrap: anywhere;
+    }
+    .event-time, .event-club-venu {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 6px;
+    }
+    .event-club-venu { color: var(--muted); }
+    .meta-icon, .verified-icon { width: 16px; height: 16px; flex-shrink: 0; }
+
+    .ter-detail {
+        position: relative;
+        display: flex;
+        justify-content: space-between;
+        border-top: 2px dashed var(--ticket-dash);
+    }
+    .ter-detail::before, .ter-detail::after {
+        content: "";
+        position: absolute;
+        top: -12px;
+        width: 24px;
+        height: 24px;
+        border-radius: 50%;
+        background: var(--bg);
+    }
+    .ter-detail::before { left: -12px; }
+    .ter-detail::after { right: -12px; }
+    .event-date, .live-date {
+        width: 84px;
+        background: var(--date-stub);
+        border-right: 2px dashed var(--ticket-dash);
+        padding: 8px 0;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        align-items: center;
+    }
+    .event-day {
+        font-family: 'Bricolage Grotesque', sans-serif;
+        font-weight: 800;
+        font-size: 24px;
+    }
+    .event-month {
+        font-weight: 700;
+        font-size: 12px;
+    }
+    .event-status {
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        align-items: flex-end;
+        padding: 12px 18px;
+        gap: 8px;
+    }
+
+    /* seats */
+    .seat-count {
+        font-weight: 700;
+        font-size: 17px;
+        color: var(--green-fg);
+    }
+    .seat-bar {
+        width: 130px;
+        height: 5px;
+        border-radius: 3px;
+        background: var(--green-bg);
+        overflow: hidden;
+    }
+    .seat-fill {
+        height: 5px;
+        background: var(--green-fg);
+    }
+    .seat-count.amber { color: var(--amber-fg); }
+    .seat-count.red { color: var(--red-fg); }
+    .seat-bar.amber { background: var(--amber-bg); }
+    .amber .seat-fill { background: var(--amber-fg); }
+    .seat-bar.red { background: var(--red-bg); }
+    .red .seat-fill { background: var(--red-fg); }
+    .seat-count.soon, .opens-text {
+        color: var(--muted);
+        opacity: 0.6;
+    }
+    .opens-text { font-size: 11px; }
+    .off-text {
+        font-weight: 700;
+        color: var(--muted);
+    }
+
+    .live-card {
+        display: flex;
+        background: var(--surface);
+        border-radius: 18px;
+        overflow: hidden;
+        text-decoration: none;
+        color: var(--text);
+    }
+    .live-date {
+        width: 80px;
+        flex-shrink: 0;
+    }
+    .live-info {
+        padding: 14px;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        font-size: 13px;
+        color: var(--muted);
+        min-width: 0;
+        overflow-wrap: anywhere;
+    }
+    .live-title {
+        font-family: 'Bricolage Grotesque', sans-serif;
+        font-size: 20px;
+        color: var(--text);
+    }
+
+    .box {
+        background: var(--surface);
+        border: 1px solid var(--card-border);
+        border-radius: var(--radius-card);
+        padding: 4px 18px;
+    }
+    .past-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+        min-height: 56px;
+        color: var(--text);
+        text-decoration: none;
+    }
+    .past-row span {
+        font-size: 14px;
+        color: var(--muted);
+        white-space: nowrap;
+    }
+    .past-row + .past-row, .person ~ .person, .run-row + .run-row {
+        border-top: 2px dashed var(--card-border);
+    }
+    .past-row .cancel-text { color: var(--red-fg); }
+    #new_event {
+        min-height: 48px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: var(--radius-control);
+        background: var(--text);
+        color: #fff;
+        font-weight: 700;
+        font-size: 14px;
+        text-decoration: none;
+    }
+
+    /* people */
+    #club_page h2 {
+        margin-top: 8px;
+        font-family: 'Bricolage Grotesque', sans-serif;
+        font-size: 22px;
+    }
+    #owner_card {
+        background: var(--nav-bg);
+        color: #fff;
+        border-radius: var(--radius-card);
+        overflow: hidden;
+    }
+    .owner-top {
+        padding: 18px;
+        display: flex;
+        align-items: center;
+        gap: 14px;
+    }
+    .owner-label {
+        font-size: 12px;
+        font-weight: 700;
+        color: var(--lime);
+    }
+    .owner-name {
+        font-family: 'Bricolage Grotesque', sans-serif;
+        font-size: 24px;
+        font-weight: 800;
+    }
+    .owner-contact {
+        border-top: 2px dashed var(--muted);
+        padding: 12px 18px;
+        font-size: 13px;
+        color: #C3C7F0;
+        overflow-wrap: anywhere;
+    }
+    .avatar {
+        width: 42px;
+        height: 42px;
+        flex-shrink: 0;
+        border-radius: 50%;
+        background: var(--date-stub);
+        color: var(--text);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: 700;
+    }
+    #owner_card .avatar {
+        width: 56px;
+        height: 56px;
+        background: var(--lime);
+    }
+    .person { padding: 12px 0; }
+    .person-row {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        min-height: 44px;
+    }
+    .person-info {
+        flex: 1;
+        min-width: 0;
+        overflow-wrap: anywhere;
+    }
+    .person-info p {
+        font-size: 12px;
+        line-height: 1.5;
+        color: var(--muted);
+    }
+    .dots {
+        width: 44px;
+        height: 44px;
+        border: 0;
+        background: transparent;
+        color: var(--muted);
+        font-size: 20px;
+        cursor: pointer;
     }
     .member-form {
-        display: inline;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 20px;
+        padding-left: 54px;
     }
+    .member-form button {
+        min-height: 44px;
+        border: 0;
+        background: transparent;
+        color: var(--accent);
+        font-weight: 700;
+        cursor: pointer;
+    }
+    .member-form .danger { color: var(--red-fg); }
+    #add_member {
+        background: var(--surface);
+        border: 1px solid var(--card-border);
+        border-radius: var(--radius-card);
+        padding: 16px 18px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+    }
+    #add_member div { display: flex; gap: 8px; }
+    #add_member input[type="text"] {
+        flex: 1;
+        min-width: 0;
+        height: 48px;
+        padding: 0 12px;
+        border: 1px solid var(--input-border);
+        border-radius: var(--radius-control);
+        font: 500 14px 'DM Sans', sans-serif;
+    }
+    #add_member button {
+        padding: 0 18px;
+        border: 0;
+        border-radius: var(--radius-control);
+        background: var(--text);
+        color: #fff;
+        font-weight: 700;
+        cursor: pointer;
+    }
+
+    /* about */
+    .about-box {
+        background: var(--surface);
+        border: 1px solid var(--card-border);
+        border-radius: var(--radius-card);
+        padding: 18px;
+    }
+    .club-desc {
+        font-size: 17px;
+        line-height: 1.6;
+        white-space: pre-line;
+        overflow-wrap: anywhere;
+    }
+    .verified-box {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 14px 18px;
+    }
+    .about-tick { width: 20px; height: 20px; }
+    #stats {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        background: var(--lime);
+        border-radius: var(--radius-card);
+        text-align: center;
+    }
+    #stats div { padding: 14px 4px; }
+    #stats p {
+        font-family: 'Bricolage Grotesque', sans-serif;
+        font-size: 30px;
+        font-weight: 800;
+    }
+    #stats span {
+        font-size: 12px;
+        font-weight: 700;
+    }
+    .cat-chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+    .cat-chip {
+        min-height: 36px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 0 14px;
+        border-radius: 12px;
+        font-size: 13px;
+        font-weight: 700;
+    }
+    .run-row {
+        display: flex;
+        justify-content: space-between;
+        gap: 16px;
+        padding: 16px 0;
+    }
+    .run-row span { color: var(--muted); }
+
+    .cat-technical { background: var(--accent); }
+    .cat-workshop { background: var(--lime); }
+    .cat-social { background: var(--nav-bg); }
+    .cat-sports { background: #F2B33D; }
+    .cat-other { background: var(--date-stub); }
+    .cat-chip.cat-technical, .cat-chip.cat-social { color: #fff; }
 </style>
 {% endblock %}

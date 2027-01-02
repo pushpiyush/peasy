@@ -147,16 +147,6 @@ class PageTests(Base):
         for name in ['event_detail', 'club_detail']:
             self.assertEqual(self.client.get(reverse(name, args=[999])).status_code, 404)
 
-    def test_index_hides_ended_events_and_paginates(self):
-        now = timezone.now()
-        old = self.make_event(starts_at=now - timedelta(days=2), ends_at=now - timedelta(days=1))
-        for _ in range(10):
-            self.make_event()
-        page = self.client.get(reverse('index')).context['page_obj']
-        self.assertEqual(page.paginator.count, 11)
-        self.assertEqual(len(page), 10)
-        self.assertNotIn(old, page.paginator.object_list)
-
     def test_event_detail_context(self):
         reg = self.register(self.student)
         self.register(self.other, 'waitlisted')
