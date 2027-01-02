@@ -1,331 +1,595 @@
-
 {% extends "events/layout.html" %}
+{% load static %}
 
 {% block content %}
+{% partialdef category %}
+    <div class="event-category">{{ event.get_category_display|upper }}</div>
+{% endpartialdef %}
+
+{% partialdef edit %}
+    {% if event.club.owner == user or user in event.club.organisers.all %}
+    <a href="{% url 'edit_event' event.id %}" class="edit-icon" aria-label="Edit event" title="Edit">
+        <img src="{% static 'events/icons/edit.svg' %}" alt="">
+    </a>
+    {% endif %}
+{% endpartialdef %}
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 
-<div>
-    {% if event.club.owner == user or user in event.club.organisers.all %}
-        <a href="{% url 'edit_event' event.id %}">Edit</a>
-        <a href="{% url 'scanner' event.id %}">Scan</a>
-        <a href="{% url 'attendees' event.id %}">Attendees</a>
-    {% endif %}
-</div>
-
-
-<div class="event-detail">
-
-    {% if event.image_url %}
-        <img src="{{ event.image_url }}" alt="{{ event.title }}" class="event-image">
-    {% endif %}
-
-    <h1>{{ event.title }}</h1>
-
-    <p>{{ event.description }}</p>
-
-
-    <!-- QR Code -->
-    {% if status == "registered" and not event.is_cancelled %}
-        <div class="ticket-qr">
-            <h3>Your Ticket QR Code</h3>
-            <div id="qr_code" data-ticket="{{ ticket_code }}"></div>
-            <p>Show this QR code when attending the event.</p>
+<div id="event_page">
+    <div id="event_hero" class="{% if not event.is_cancelled %}{% if status == 'registered' or status == 'waitlisted' %}got_ticket{% endif %}{% endif %}">
+        <div id="hero_card">
+            {% if event.image_url %}
+            <div class="hero-pic">
+                <img src="{{ event.image_url }}" alt="{{ event.title }}">
+                <div class="hero-fade"></div>
+                {% partial category %}
+                {% partial edit %}
+            </div>
+            {% endif %}
+            <div class="hero-info">
+                {% if not event.image_url %}
+                <div class="hero-top">
+                    {% partial category %}
+                    {% partial edit %}
+                </div>
+                {% endif %}
+                <h1>{{ event.title }}</h1>
+                <p class="hero-venue">
+                    <img src="{% static 'events/icons/venue.svg' %}" alt="" class="meta-icon">
+                    {{ event.venue }}
+                </p>
+                <p class="hero-time"><span>Starts</span> <b>{{ event.starts_at|date:"D d M, h:i A" }}</b></p>
+                <p class="hero-time"><span>Ends</span> <b>{{ event.ends_at|date:"D d M, h:i A" }}</b></p>
+            </div>
         </div>
+
+        <div id="stub" {% if not event.is_cancelled %}{% if status == 'registered' or status == 'waitlisted' %}hidden{% endif %}{% endif %}>
+            {% if event.is_cancelled %}
+                <p class="seat-text red">Cancelled</p>
+            {% elif event.registration_upcoming %}
+                <p class="seat-text">{{ event.seat_limit }} seat{{ event.seat_limit|pluralize }}</p>
+                <p class="stub-small">Opens {{ event.registration_starts_at|date:"d M, h:i A" }}</p>
+            {% elif not event.registration_open %}
+                <p class="seat-text">Registration closed</p>
+            {% else %}
+                {% widthratio seat_left event.seat_limit 100 as pct %}
+                <p class="seat-text {% if seat_left == 0 or waitlist > 0 %}red{% endif %}" id="seat_text">
+                    {% if seat_left == 0 or waitlist > 0 %}Full • {{ waitlist }} on waitlist{% else %}{{ seat_left }} of {{ event.seat_limit }} seats left{% endif %}
+                </p>
+                <div class="seat-bar"><div class="seat-fill" id="seat_fill" style="width: {{ pct }}%;"></div></div>
+            {% endif %}
+
+            <button type="button" id="rgst_btn" data-task="register" {% if event.is_cancelled or not event.registration_open %}disabled{% endif %}>
+                {% if event.is_cancelled %}Event Cancelled
+                {% elif event.registration_upcoming %}Registration Not Open Yet
+                {% elif not event.registration_open %}Registration Closed
+                {% elif seat_left > 0 and waitlist == 0 %}Register
+                {% else %}Join Waitlist{% endif %}
+            </button>
+
+            {% if event.registration_open and not event.is_cancelled %}
+                <p class="stub-small">Closes {{ event.registration_deadline|date:"d M, h:i A" }}</p>
+            {% endif %}
+        </div>
+
+        <div id="ticket_box" {% if event.is_cancelled or status != 'registered' and status != 'waitlisted' %}hidden{% endif %}>
+            <div class="ticket-card">
+                <h3 id="ticket_title">{% if status == 'waitlisted' %}You're on the waitlist{% else %}You're registered{% endif %}</h3>
+                <div class="qr-box" {% if status != 'registered' %}hidden{% endif %}>
+                    <div id="qr_code" data-ticket="{{ ticket_code|default_if_none:'' }}"></div>
+                </div>
+            </div>
+            <button type="button" id="cancel_btn" data-task="cancel">{% if status == 'waitlisted' %}Cancel Waitlist{% else %}Cancel Registration{% endif %}</button>
+        </div>
+    </div>
+
+    {% if event.club.owner == user or user in event.club.organisers.all %}
+    <div id="manage_btns">
+        <a href="{% url 'scanner' event.id %}" id="scan_btn">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M4 12h16"></path></svg>
+            Scan
+        </a>
+        <a href="{% url 'attendees' event.id %}">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 20c0-3 3-5 6-5s6 2 6 5M17 9h4M17 13h4"></path></svg>
+            Attendees
+        </a>
+    </div>
     {% endif %}
 
+    <div id="event_info">
+        <div id="about">
+            <h2>About this event</h2>
+            <p class="about-desc">{{ event.description|linebreaksbr }}</p>
+            <p class="created">Created by <b>{{ event.created_by.name|title }}</b></p>
+        </div>
 
-    <hr>
+        <div id="side">
+            <a href="{% url 'club_detail' event.club.id %}" class="club-card">
+                <div class="club-stub">{% for word in event.club.name.split %}{% if forloop.counter <= 2 %}{{ word|first|upper }}{% endif %}{% endfor %}</div>
+                <div class="club-body">
+                    <div class="club-name">
+                        <b>{{ event.club.name }}</b>
+                        {% if event.club.is_verified %}<img src="{% static 'events/icons/verified.svg' %}" alt="Verified" class="verified-icon">{% endif %}
+                    </div>
+                    <p class="club-desc">{{ event.club.description }}</p>
+                    {% with total=event.club.members.count %}
+                    <p class="club-count">{{ total }} member{{ total|pluralize }}</p>
+                    {% endwith %}
+                </div>
+            </a>
 
-    <h3>Event Details</h3>
-
-    <p><strong>Category:</strong> {{ event.get_category_display }}</p>
-    <p><strong>Club:</strong> {{ event.club.name }}</p>
-    <p><strong>Venue:</strong> {{ event.venue }}</p>
-    <p><strong>Created by:</strong> {{ event.created_by.name|title }}</p>
-
-    <p><strong>Starts:</strong> {{ event.starts_at|date:"d M Y, h:i A" }}</p>
-    <p><strong>Ends:</strong> {{ event.ends_at|date:"d M Y, h:i A" }}</p>
-
-    <hr>
-
-    <h3>Registration Details</h3>
-
-    <p><strong>Registration Starts:</strong>
-        {{ event.registration_starts_at|date:"d M Y, h:i A" }}
-    </p>
-
-    <p><strong>Registration Deadline:</strong>
-        {{ event.registration_deadline|date:"d M Y, h:i A" }}
-    </p>
-
-    <p><strong>Seat Limit:</strong> {{ event.seat_limit }}</p>
-
-    {% if not event.is_cancelled %}
-        <p><strong>Seat Left:</strong> <span id="seat_left">{{ seat_left }}</span></p>
-    {% endif %}
-
-    <hr>
-
-    <p>
-        <strong>Status:</strong>
-        {% if event.is_cancelled %}
-            <span style="color: red;">Cancelled</span>
-        {% elif event.registration_upcoming %}
-            <span>Registration not open yet</span>
-        {% elif not event.registration_open %}
-            <span style="color: red;">Registration closed</span>
-        {% else %}
-            <span style="color: green;">Active</span>
-        {% endif %}
-    </p>
-
-    <p>
-        <strong>Created At:</strong>
-        {{ event.created_at|date:"d M Y, h:i A" }}
-    </p>
-
+            <div id="more_events">
+                <h2>More from {{ event.club.name }}</h2>
+                {% now "U" as now_ts %}
+                {% for other in event.club.events.all|dictsort:"starts_at" %}
+                    {% if other.id != event.id and not other.is_cancelled and other.ends_at|date:"U" >= now_ts %}
+                    <a href="{% url 'event_detail' other.id %}" class="more-row">
+                        <b>{{ other.title }}</b>
+                        <span>{{ other.starts_at|date:"d M" }}</span>
+                    </a>
+                    {% endif %}
+                {% endfor %}
+            </div>
+        </div>
+    </div>
 </div>
-
-
-<button id="rgst_btn"
-data-task="{% if status == 'registered' or status == 'waitlisted' %}cancel{% else %}register{% endif %}"
-{% if event.is_cancelled %}disabled
-{% elif status != "registered" and status != "waitlisted" and not event.registration_open %}disabled
-{% endif %}>
-    {% if event.is_cancelled %}Event Cancelled
-    {% elif status == "registered" %}Cancel Registration
-    {% elif status == "waitlisted" %}Cancel Waitlist
-    {% elif event.registration_upcoming %}Registration Not Open Yet
-    {% elif not event.registration_open %}Registration Closed
-    {% elif seat_left > 0 and waitlist == 0 %}Register
-    {% else %}Join Waitlist ({{ waitlist }} waiting)
-    {% endif %}
-</button>
-
 
 <script>
+    const button = document.getElementById("rgst_btn");
+    const cancelBtn = document.getElementById("cancel_btn");
+    const hero = document.querySelector('#event_hero');
+    const stub = document.querySelector('#stub');
+    const ticketBox = document.querySelector('#ticket_box');
+    const registrationOpen = {{ event.registration_open|yesno:"true,false" }};
 
-const button = document.getElementById("rgst_btn");
-const registrationOpen = {{ event.registration_open|yesno:"true,false" }};
-        
-// QR generation function
-
-function generateQR() {
-
-    const element = document.getElementById("qr_code");
-
-    if (!element) return;
-
-    const ticketCode = element.dataset.ticket;
-
-    if (!ticketCode) return;
-
-    element.innerHTML = "";
-
-    new QRCode(element, {
-        text: ticketCode,
-        width: 200,
-        height: 200,
-        colorDark: "#000000",
-        colorLight: "#ffffff",
-        correctLevel: QRCode.CorrectLevel.H
-    });
-
-}
-
-
-// Generate QR on page load
-
-generateQR();
-
-
-// Registration / Cancellation
-
-button.addEventListener("click", async () => {
-
-    const body = new FormData();
-
-    body.append("event_id", "{{ event.id }}");
-    body.append("task", button.dataset.task);
-
-    button.disabled = true;
-
-    try {
-
-        const response = await fetch("{% url 'register_event' %}", {
-            method: "POST",
-            headers: {"X-CSRFToken": "{{ csrf_token }}"},
-            body: body
+    function generateQR() {
+        const element = document.getElementById("qr_code");
+        const ticketCode = element.dataset.ticket;
+        if (!ticketCode) return;
+        element.innerHTML = "";
+        new QRCode(element, {
+            text: ticketCode,
+            width: 200,
+            height: 200,
+            colorDark: "#000000",
+            colorLight: "#ffffff",
+            correctLevel: QRCode.CorrectLevel.H
         });
-
-        const data = await response.json();
-
-        alert(data.message);
-        console.log(data );
-
-        if (response.ok) {
-
-            const active = data.status === "registered" || data.status === "waitlisted";
-
-            button.dataset.task = active ? "cancel" : "register";
-
-            if (data.status === "registered") {
-                button.textContent = "Cancel Registration";
-            } else if (data.status === "waitlisted") {
-                button.textContent = "Cancel Waitlist";
-            } else {
-            // what if the user cancels after the registrations deadline has passed.
-            // he should not be able to register again.
-                button.textContent = data.seats_left > 0 ? "Register" : "Join Waitlist";
-            }
-
-            const seatElement = document.getElementById("seat_left");
-
-            if (seatElement) {
-                seatElement.textContent = data.seats_left;
-            }
-
-            if (data.status=="registered" && !document.getElementById("qr_code")) {
-
-                const qrSection = document.createElement("div");
-
-                qrSection.className = "ticket-qr";
-
-                qrSection.innerHTML = `
-                    <h3>Your Ticket QR Code</h3>
-                    <div id="qr_code" data-ticket="${data.ticket_code}"></div>
-                    <p>Show this QR code when attending the event.</p>
-                `;
-
-                document.querySelector(".event-detail > p").after(qrSection);
-
-                generateQR();
-
-            } else if (data.status=="registered") {
-
-                const qrElement = document.getElementById("qr_code");
-
-                if (qrElement && data.ticket_code) {
-                    qrElement.dataset.ticket = data.ticket_code;
-                    generateQR();
-                }
-
-            } else {
-
-                const qrSection = document.querySelector(".ticket-qr");
-
-                if (qrSection) {
-                    qrSection.remove();
-                }
-
-            }
-
-        }
-
-    } catch (error) {
-
-        alert(error);
-        console.log(error );
-
-    } finally {
-
-        button.disabled = button.dataset.task === "register" && !registrationOpen;
-        if (button.disabled) button.textContent = "Registration Closed";
-
     }
 
-});
+    function showSeats(left, waiting) {
+        const seatText = document.querySelector('#seat_text');
+        if (!seatText) return;
+        const full = left === 0 || waiting > 0;
+        seatText.textContent = full ? `Full • ${waiting} on waitlist` : `${left} of {{ event.seat_limit }} seats left`;
+        seatText.classList.toggle('red', full);
+        document.querySelector('#seat_fill').style.width = (left / {{ event.seat_limit }}) * 100 + '%';
+        button.textContent = full ? "Join Waitlist" : "Register";
+    }
 
+    async function sendTask(btn) {
+        const body = new FormData();
+        body.append("event_id", "{{ event.id }}");
+        body.append("task", btn.dataset.task);
+        btn.disabled = true;
+
+        try {
+            const response = await fetch("{% url 'register_event' %}", {
+                method: "POST",
+                headers: {"X-CSRFToken": "{{ csrf_token }}"},
+                body: body
+            });
+            const data = await response.json();
+            alert(data.message);
+            console.log(data );
+
+            if (response.ok) {
+                const active = data.status === "registered" || data.status === "waitlisted";
+
+                if (active) {
+                    document.querySelector('#ticket_title').textContent = data.status === "registered" ? "You're registered" : "You're on the waitlist";
+                    cancelBtn.textContent = data.status === "registered" ? "Cancel Registration" : "Cancel Waitlist";
+                    document.querySelector('.qr-box').hidden = data.status !== "registered";
+                    if (data.status === "registered") {
+                        document.getElementById("qr_code").dataset.ticket = data.ticket_code;
+                        generateQR();
+                    }
+                    ticketBox.classList.add('drop');
+                } else {
+                    showSeats(data.seats_left, data.waitlist);
+                }
+
+                hero.classList.toggle('got_ticket', active);
+                stub.hidden = active;
+                ticketBox.hidden = !active;
+            }
+        } catch (error) {
+            alert(error);
+            console.log(error );
+        } finally {
+            btn.disabled = false;
+            if (!registrationOpen) {
+                button.disabled = true;
+                button.textContent = "Registration Closed";
+            }
+        }
+    }
+
+    generateQR();
+
+    button.addEventListener("click", () => sendTask(button));
+    cancelBtn.addEventListener("click", () => sendTask(cancelBtn))
 </script>
-
 {% endblock %}
 
-
 {% block style %}
-
 <style>
+    #event_page {
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+    }
+    #event_hero {
+        display: flex;
+        min-height: 360px;
+    }
+    #hero_card {
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        background: var(--nav-bg);
+        color: #fff;
+        border-radius: 28px 0 0 28px;
+        overflow: hidden;
+    }
+    .got_ticket #hero_card { border-radius: 28px; }
 
-.event-detail {
-    max-width: 850px;
-    margin: 20px auto;
-    padding: 15px;
-}
+    .hero-pic {
+        position: relative;
+        flex: 1;
+        min-height: 220px;
+    }
+    .hero-pic > img {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+    }
+    .hero-fade {
+        position: absolute;
+        inset: 0 -2px 0 0;
+        background: linear-gradient(to right, transparent 50%, var(--nav-bg) 98%);
+    }
+    .hero-pic .event-category {
+        position: absolute;
+        top: 16px;
+        left: 16px;
+    }
+    .hero-pic .edit-icon {
+        position: absolute;
+        top: 16px;
+        right: 16px;
+    }
+    .event-category {
+        font-weight: 700;
+        font-size: 12px;
+        line-height: 16px;
+        padding: 5px 10px;
+        border-radius: 12px;
+        background: var(--surface);
+        color: var(--text);
+    }
+    .edit-icon {
+        width: 26px;
+        height: 26px;
+        flex-shrink: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 13px;
+        background: var(--surface);
+        color: var(--text);
+    }
+    .edit-icon img { width: 14px; height: 14px; }
+    .hero-info {
+        flex: 1;
+        min-width: 0;
+        padding: 40px 28px;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        gap: 8px;
+        overflow-wrap: anywhere;
+    }
+    .hero-top {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+    }
+    .hero-info h1 {
+        font-family: 'Bricolage Grotesque', sans-serif;
+        font-size: 56px;
+        line-height: 1.05;
+    }
+    .hero-venue {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        margin-bottom: 6px;
+    }
+    .meta-icon { width: 16px; height: 16px; flex-shrink: 0; filter: brightness(0) invert(1); }
+    .hero-time {
+        display: flex;
+        justify-content: space-between;
+        gap: 12px;
+        font-size: 14px;
+        max-width: 340px;
+    }
+    .hero-time span { color: #C3C7F0; }
 
-.event-image {
-    width: 100%;
-    max-height: 300px;
-    object-fit: cover;
-}
-
-.event-detail h1 {
-    font-size: 26px;
-    margin: 15px 0;
-}
-
-.event-detail h3 {
-    font-size: 18px;
-    margin-top: 20px;
-}
-
-.event-detail p {
-    margin: 8px 0;
-    line-height: 1.5;
-}
-
-.ticket-qr {
-    display: inline-block;
-    margin: 15px 0;
-    padding: 15px;
-    background: white;
-    color: #222;
-    border: 1px solid #ccc;
-    text-align: center;
-}
-
-.ticket-qr h3 {
-    margin: 0 0 12px;
-}
-
-.ticket-qr p {
-    font-size: 13px;
-    margin: 10px 0 0;
-}
-
-#qr_code {
-    width: 224px;
-    height: 224px;
-    padding: 12px;
-    margin: auto;
-    background: white;
-}
-
-#qr_code img,
-#qr_code canvas {
-    display: block;
-}
-
-#rgst_btn {
-    padding: 9px 16px;
-    margin: 10px 15px;
-    cursor: pointer;
-}
-
-#rgst_btn:disabled {
-    cursor: not-allowed;
-}
-
-@media (max-width: 600px) {
-    .event-detail {
-        margin: 10px;
-        padding: 10px;
+    #stub {
+        width: 260px;
+        flex-shrink: 0;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        gap: 10px;
+        padding: 18px;
+        background: var(--lime);
+        border-left: 3px dashed var(--nav-bg);
+        border-radius: 0 28px 28px 0;
+        text-align: center
+    }
+    #stub[hidden], #ticket_box[hidden], .qr-box[hidden] {
+        display: none;
+    }
+    .seat-text {
+        font-weight: 700;
+        font-size: 17px;
+    }
+    .seat-text.red { color: var(--red-fg); }
+    .seat-bar {
+        height: 5px;
+        background-color: #9DBF3E;
+    }
+    .seat-fill {
+        height: 5px;
+        background-color: var(--text);
+    }
+    .stub-small { font-size: 12px; }
+    #rgst_btn, #cancel_btn {
+        min-height: 52px;
+        width: 100%;
+        border-radius: var(--radius-control);
+        font: 700 15px 'DM Sans', sans-serif;
+        color: #fff;
+        cursor: pointer;
+    }
+    #rgst_btn {
+        background: var(--text);
+        border: 0;
+    }
+    #rgst_btn:disabled {
+        opacity: 0.4;
+        cursor: not-allowed;
+    }
+    #cancel_btn {
+        background: transparent;
+        border: 1px solid #fff;
     }
 
-    .event-detail h1 {
+    #ticket_box {
+        width: 260px;
+        flex-shrink: 0;
+        margin-left: 14px;
+        padding: 18px;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        gap: 14px;
+        background: var(--accent);
+        border-radius: 22px;
+    }
+    #ticket_box.drop {
+        animation: drop 0.5s ease-out;
+    }
+    @keyframes drop {
+        from { transform: translateY(-40px); background: var(--lime); }
+    }
+    .ticket-card {
+        background: var(--surface);
+        border-radius: 16px;
+        text-align: center;
+    }
+    .ticket-card h3 {
+        font-family: 'Bricolage Grotesque', sans-serif;
+        font-size: 22px;
+        padding: 16px;
+    }
+    .qr-box {
+        border-top: 2px dashed var(--ticket-dash );
+        padding: 20px;
+        display: flex;
+        justify-content: center;
+    }
+    #qr_code {
+        width: 150px;
+        height: 150px;
+    }
+    #qr_code img, #qr_code canvas {
+        width: 100%;
+        height: 100%;
+    }
+
+    #manage_btns {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+        max-width: 420px;
+    }
+    #manage_btns a {
+        min-height: 52px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        border: 1px solid var(--input-border);
+        border-radius: var(--radius-control);
+        background: var(--surface);
+        color: var(--text);
+        font-weight: 700;
+        font-size: 15px;
+        text-decoration: none;
+    }
+    #manage_btns #scan_btn {
+        background: var(--text);
+        border-color: var(--text);
+        color: #fff;
+    }
+
+    #event_info {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 400px;
+        gap: 24px;
+        align-items: start;
+        margin-top: 8px;
+    }
+    #side {
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+        min-width: 0;
+    }
+    #about, #more_events, .club-card {
+        background: var(--surface);
+        border: 1px solid var(--card-border);
+        border-radius: var(--radius-card);
+        box-shadow: var(--shadow-card);
+    }
+    #about {
+        padding: 24px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        overflow-wrap: anywhere;
+    }
+    #about h2, #more_events h2 {
+        font-family: 'Bricolage Grotesque', sans-serif;
         font-size: 22px;
     }
-}
+    .about-desc {
+        color: var(--muted);
+        line-height: 1.6;
+    }
+    .created {
+        border-top: 1px solid var(--card-border);
+        padding-top: 12px;
+        font-size: 14px;
+        color: var(--muted);
+    }
+    .created b { color: var(--text); }
+    .club-card {
+        display: flex;
+        overflow: hidden;
+        text-decoration: none;
+        color: var(--text)
+    }
+    .club-stub {
+        width: 84px;
+        flex-shrink: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: var(--nav-bg);
+        color: #fff;
+        border-right: 2px dashed var(--ticket-dash);
+        font-family: 'Bricolage Grotesque', sans-serif;
+        font-size: 26px;
+        font-weight: 800;
+    }
+    .club-body {
+        flex: 1;
+        min-width: 0;
+        padding: 16px;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+    }
+    .club-name {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        font-family: 'Bricolage Grotesque', sans-serif;
+        font-size: 20px;
+    }
+    .verified-icon { width: 18px; height: 18px; flex-shrink: 0; }
+    .club-desc {
+        font-size: 14px;
+        color: var(--muted);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    .club-count {
+        font-size: 13px;
+        font-weight: 700;
+    }
+    #more_events {
+        padding: 20px 24px;
+        overflow-wrap: anywhere;
+    }
+    #more_events:not(:has(.more-row)) { display: none; }
+    .more-row {
+        display: flex;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 14px 0;
+        border-bottom: 1px solid var(--card-border);
+        color: var(--text);
+        text-decoration: none;
+    }
+    .more-row span {
+        color: var(--muted);
+        white-space: nowrap;
+    }
 
+    @media (max-width: 1000px) {
+        #hero_card { flex-direction: column; }
+        .hero-fade {
+            inset: 0 0 -2px 0;
+            background: linear-gradient(to bottom, transparent 50%, var(--nav-bg) 98%);
+        }
+        .hero-pic { flex: none; height: 220px; }
+        #event_info { grid-template-columns: minmax(0, 1fr); gap: 16px; margin: 0; }
+    }
+
+    @media (max-width: 750px) {
+        #event_hero {
+            flex-direction: column;
+            min-height: 0;
+        }
+        #hero_card {
+            flex: none;
+            border-radius: 28px 28px 0 0;
+        }
+        .hero-info { padding: 16px 20px 20px; }
+        .hero-info h1 { font-size: 36px; }
+        .hero-time { max-width: none; }
+        #stub {
+            width: 100%;
+            border-left: none;
+            border-top: 3px dashed var(--nav-bg);
+            border-radius: 0 0 28px 28px;
+        }
+        #ticket_box {
+            width: 100%;
+            margin: 14px 0 0;
+        }
+        #qr_code { width: 200px; height: 200px; }
+        #manage_btns { max-width: none; }
+    }
 </style>
-
 {% endblock %}
