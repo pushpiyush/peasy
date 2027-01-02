@@ -1,6 +1,40 @@
 {% extends 'events/layout.html' %}
 {% load static %}
 {% block content %}
+{% partialdef seats %}
+    {% with left=event.seat_left waiting=event.waitlist_count %}
+    {% if event.is_cancelled %}
+    <p class="off-text">Cancelled</p>
+    {% elif not event.registration_open and not event.registration_upcoming %}
+    <p class="off-text">Closed</p>
+    {% elif event.registration_upcoming %}
+    <p class="seat-count soon">{{ event.seat_limit }} seat{{ event.seat_limit|pluralize }}</p>
+    <p class="opens-text">Opens {{ event.registration_starts_at | date:"d M, h:i A" }}</p>
+    {% elif left <= 0 or waiting > 0 %}
+    <p class="seat-count red">{{ waiting }} waitlist</p>
+    <div class="seat-bar red"><div class="seat-fill" style="width: 100%;"></div></div>
+    {% else %}
+    {% widthratio left event.seat_limit 100 as pct %}
+    <p class="seat-count {% if pct|add:'0' <= 10 %}red{% elif pct|add:'0' <= 25 %}amber{% endif %}">{{ left }} left</p>
+    <div class="seat-bar {% if pct|add:'0' <= 10 %}red{% elif pct|add:'0' <= 25 %}amber{% endif %}"><div class="seat-fill" style="width: {{ pct }}%;"></div></div>
+    {% endif %}
+    {% endwith %}
+{% endpartialdef %}
+
+{% partialdef action %}
+    {% if event.is_cancelled or not event.registration_open %}
+    <span class="rgst">View</span>
+    {% else %}
+    {% for reg in my_regs %}
+    {% if reg.event_id == event.id and reg.status != 'cancelled' %}
+    <p class="my-status">{{ reg.get_status_display }}</p>
+    <span class="rgst">View</span>
+    {% endif %}
+    {% endfor %}
+    <span class="rgst main-btn">{% if event.seat_left <= 0 or event.waitlist_count > 0 %}Waitlist{% else %}Register{% endif %}</span>
+    {% endif %}
+{% endpartialdef %}
+
 <div id="spot">
     {% if page_obj.number == 1 and not is_filtered %}
     {% for event in page_obj %}
@@ -27,10 +61,11 @@
                 <b>{{ event.starts_at | date:"M" | upper }} • {{ event.starts_at | date:"h:i A" }}</b>
             </div>
             <div class="spot-seats">
-                <b>{{ event.seat_limit }} seats</b>
-                <div class="seat-bar"></div>
+                {% partial seats %}
             </div>
-            <span class="rgst">{% if event.is_cancelled %}Cancelled{% elif event.registration_upcoming %}Opens soon{% elif not event.registration_open %}Closed{% else %}Register{% endif %}</span>
+            {% with my_regs=user.registrations.all %}
+            {% partial action %}
+            {% endwith %}
         </div>
     </a>
     {% endif %}
@@ -65,6 +100,7 @@
     <div id="results">
         <h2 id="coming">Coming up</h2>
         <div id="events">
+            {% with my_regs=user.registrations.all %}
             {% for event in page_obj %}
             <a href="{% url 'event_detail' event.id %}" class="event-card {% if forloop.first and page_obj.number == 1 and not is_filtered %}in-spot{% endif %}">
                 <div class="prim-detail cat-{{ event.category }}">
@@ -93,17 +129,15 @@
                         <p class="event-month">{{ event.starts_at | date:"M" | upper }}</p>
                     </div>
                     <div class="event-status">
-                        <!-- make backend for seat left  -->
-                        <p class="seat-count">{{ event.seat_limit }} seats</p>
-                        <!-- send seat left against total seat for seat bar -->
-                        <div class="seat-bar"></div>
-                        <span class="rgst">{% if event.is_cancelled %}Cancelled{% elif event.registration_upcoming %}Opens soon{% elif not event.registration_open %}Closed{% else %}Register{% endif %}</span>
+                        {% partial seats %}
+                        {% partial action %}
                     </div>
                 </div>
             </a>
             {% empty %}
             <p>{% if is_filtered %}No events found.{% else %}No upcoming events.{% endif %}</p>
             {% endfor %}
+            {% endwith %}
             {% if page_obj|length == 1 and page_obj.number == 1 and not is_filtered %}
             <p class="nothing-else">Nothing else coming up.</p>
             {% endif %}
@@ -352,10 +386,17 @@
         gap: 7px;
         font-size: 17px;
     }
+    .spot-seats { align-items: center; }
     .spot-seats .seat-bar {
         width: 150px;
-        background-color: var(--text);
+        background-color: #9DBF3E;
     }
+    .spot-seats .seat-fill { background-color: var(--text); }
+    .spot-seats .seat-bar.red .seat-fill {
+        background-color: var(--red-fg);
+    }
+    .spot-seats .seat-count { color: var(--text); }
+    .spot-stub .main-btn { width: 100%; }
     .spot-stub .rgst {
         width: 100%;
         min-height: 52px;
@@ -554,8 +595,36 @@
         height: 5px;
         width: 110px; 
         border-radius: 3px;
+        background-color: var(--green-bg);
+        overflow: hidden;
+    }
+    .seat-fill {
+        height: 5px;
         background-color: var(--green-fg);
     }
+    .seat-count.amber { color: var(--amber-fg); }
+    .seat-count.red { color: var(--red-fg); }
+    .seat-bar.amber { background-color: var(--amber-bg); }
+    .amber .seat-fill { background-color: var(--amber-fg); }
+    .seat-bar.red { background-color: var(--red-bg); }
+    .red .seat-fill {
+        background-color: var(--red-fg);
+    }
+    .seat-count.soon, .opens-text {
+        color: var(--muted);
+        opacity: 0.6;
+    }
+    .opens-text { font-size: 11px; white-space: nowrap; text-align: center; }
+    .off-text {
+        font-weight: 700;
+        font-size: 17px;
+        color: var(--muted);
+    }
+    .my-status {
+        font-size: 12px;
+        font-weight: 700;
+    }
+    .my-status ~ .main-btn { display: none; }
     .rgst {
         display: flex;
         align-items: center;
@@ -805,9 +874,11 @@
             align-items: flex-end;
         }
         .seat-bar { width: 130px; }
-        .event-status .rgst {
+        .event-status .rgst,
+        .my-status {
             display: none;
         }
+        .opens-text { text-align: right; }
     }
 </style>
 {% endblock %}

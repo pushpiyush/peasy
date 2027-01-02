@@ -67,6 +67,16 @@ class Event(models.Model):
     def registration_upcoming(self ):
         return timezone.now() < self.registration_starts_at
 
+    @property
+    def waitlist_count(self ):
+        return self.registrations.filter(status="waitlisted").count()
+
+    @property
+    def seat_left(self ):
+        return self.seat_limit - self.registrations.filter(status='registered').count()
+
+
+
 
 class Registration(models.Model):
     event = models.ForeignKey(Event, on_delete=models.CASCADE, related_name='registrations')

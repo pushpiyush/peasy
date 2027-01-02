@@ -28,7 +28,7 @@ def promote_waitlist(event):
 
 
 def index(request ):
-    events = Event.objects.filter(ends_at__gte=timezone.now()).order_by('starts_at', 'id')
+    events = Event.objects.order_by('is_cancelled', '-ends_at', 'starts_at')
 
     # search and filters
     q = request.GET.get('q', '').strip()
