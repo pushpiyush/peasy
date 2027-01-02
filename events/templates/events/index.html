@@ -1,73 +1,168 @@
 {% extends 'events/layout.html' %}
 {% load static %}
 {% block content %}
-<div id="hero">
-    <form id="search" method="get" action="{% url 'index' %}">
-        <input type="search" id="search_box" name="q" placeholder="Search by title, club, venue" value="{{ q }}" />
-
-        <select name="category" id="category">
-            <option value="">All categories</option>
-            {% for value, label in categories %}
-            <option value="{{ value }}" {% if value == category %}selected{% endif %}>{{ label }}</option>
-            {% endfor %}
-        </select>
-        <select name="club" id="club">
-            <option value="">All clubs</option>
-            {% for club in clubs %}
-            <option value="{{ club.id }}" {% if club.id|stringformat:"s" == club_id %}selected{% endif %}>{{ club.name }}</option>
-            {% endfor %}
-        </select>
-        <input type="date" name="date" id="date" value="{{ on_date }}" />
-        <button type="button" id="clear_btn">Clear</button>
-    </form>
-</div>
-<div id="results">
-    <div id="events">
-        {% for event in page_obj %}
-        <a href="{% url 'event_detail' event.id %}" class="event-card">
-        <div class="prim-detail">
+<div id="spot">
+    {% if page_obj.number == 1 and not is_filtered %}
+    {% for event in page_obj %}
+    {% if forloop.first %}
+    <a href="{% url 'event_detail' event.id %}" class="spot-card">
+        <div class="spot-pic cat-{{ event.category }}">
+            {% if event.image_url %}<img src="{{ event.image_url }}" alt="{{ event.title }}">{% endif %}
+            <div class="spot-fade"></div>
             <div class="event-category">{{ event.category | upper }}</div>
-            <div class="event-title">{{ event.title }}</div>
         </div>
-        <div class="sec-detail">
-            <div class="event-time"><b>{{ event.starts_at | date:"h:i A"}}</b></div>
-            <div class="event-club-venu">
-                {{ event.club }} • {{ event.venue }}
-            </div>
+        <div class="spot-deatils">
+            <p class="spot-label">NEXT UP ON CAMPUS</p>
+            <h1 class="spot-title">{{ event.title }}</h1>
+            <p class="spot-club">
+                {{ event.club }}
+                {% if event.club.is_verified %}<img src="{% static 'events/icons/verified.svg' %}" alt="Verified" class="verified-icon">{% endif %}
+                • {{ event.venue }}
+            </p>
+            <p class="spot-desc">{{ event.description | truncatewords:20 }}</p>
         </div>
-        <div class="ter-detail">
-            <div class="event-date">
-                <p class="event-day">{{ event.starts_at | date:"d"}}</p>
-                <p class="event-month">{{ event.starts_at | date:"M" }}</p>
+        <div class="spot-stub">
+            <div class="spot-date">
+                <p class="spot-day">{{ event.starts_at | date:"d" }}</p>
+                <b>{{ event.starts_at | date:"M" | upper }} • {{ event.starts_at | date:"h:i A" }}</b>
             </div>
-            <div class="event-status">
-                <p class="seat-count">{{ event.seat_limit }}</p>
+            <div class="spot-seats">
+                <b>{{ event.seat_limit }} seats</b>
                 <div class="seat-bar"></div>
             </div>
+            <span class="rgst">{% if event.is_cancelled %}Cancelled{% elif event.registration_upcoming %}Opens soon{% elif not event.registration_open %}Closed{% else %}Register{% endif %}</span>
         </div>
     </a>
-    {% empty %}
-    <p>{% if is_filtered %}No events found.{% else %}No upcoming events.{% endif %}</p>
-    {% endfor %}
-</div>
-{% if page_obj.has_other_pages %}
-<div id="pages" style="display: flex; justify-content: space-around;">
-    {% if page_obj.has_previous %}<a href="{% querystring page=page_obj.previous_page_number %}">Previous</a>{% endif %}
-    {% for i in page_obj.paginator.page_range %}
-    {% if i == page_obj.number %}
-    <a href="{% querystring page=i %}" style="color: black;">{{ i }}</a>
-    {% else %}
-    <a href="{% querystring page=i %}">{{ i }}</a>
     {% endif %}
     {% endfor %}
-    {% if page_obj.has_next %}<a href="{% querystring page=page_obj.next_page_number %}">Next</a>{% endif %}
-</div>
-{% endif %}
+    {% endif %}
 </div>
 
+<div id="home">
+    <form id="search" method="get" action="{% url 'index' %}">
+        <input type="search" id="search_box" name="q" placeholder="Search title, club or venue" value="{{ q }}" />
+
+        <input type="hidden" name="category" id="category" value="{{ category }}">
+        <div id="chips">
+            <button type="button" class="chip {% if not category %}active{% endif %}" data-value="">All events</button>
+            {% for value, label in categories %}
+            <button type="button" class="chip {% if value == category %}active{% endif %}" data-value="{{ value }}">{{ label }}</button>
+            {% endfor %}
+        </div>
+
+        <div id="more_filters">
+            <select name="club" id="club">
+                <option value="">All clubs</option>
+                {% for club in clubs %}
+                <option value="{{ club.id }}" {% if club.id|stringformat:"s" == club_id %}selected{% endif %}>{{ club.name }}</option>
+                {% endfor %}
+            </select>
+            <input type="date" name="date" id="date" value="{{ on_date }}" />
+        </div>
+        <button type="button" id="clear_btn">Clear</button>
+    </form>
+
+    <div id="results">
+        <h2 id="coming">Coming up</h2>
+        <div id="events">
+            {% for event in page_obj %}
+            <a href="{% url 'event_detail' event.id %}" class="event-card {% if forloop.first and page_obj.number == 1 and not is_filtered %}in-spot{% endif %}">
+                <div class="prim-detail cat-{{ event.category }}">
+                    {% if event.image_url %}<img src="{{ event.image_url }}" alt="{{ event.title }}">{% endif %}
+                    <div class="prim-fade"></div>
+                    <div class="event-category">{{ event.category | upper }}</div>
+                    <div class="event-title">{{ event.title }}</div>
+                </div>
+                <div class="sec-detail">
+                    <div class="pc-title">{{ event.title }}</div>
+                    <div class="event-time">
+                        <img src="{% static 'events/icons/clock.svg' %}" alt="" class="meta-icon">
+                        <b><span class="pc-date">{{ event.starts_at | date:"d M" }} • </span>{{ event.starts_at | date:"h:i A"}}</b>
+                    </div>
+                    <div class="event-club-venu">
+                        {{ event.club }}
+                        {% if event.club.is_verified %}<img src="{% static 'events/icons/verified.svg' %}" alt="Verified" class="verified-icon">{% endif %}
+                        •
+                        <img src="{% static 'events/icons/venue.svg' %}" alt="" class="meta-icon">
+                        {{ event.venue }}
+                    </div>
+                </div>
+                <div class="ter-detail">
+                    <div class="event-date">
+                        <p class="event-day">{{ event.starts_at | date:"d"}}</p>
+                        <p class="event-month">{{ event.starts_at | date:"M" | upper }}</p>
+                    </div>
+                    <div class="event-status">
+                        <!-- make backend for seat left  -->
+                        <p class="seat-count">{{ event.seat_limit }} seats</p>
+                        <!-- send seat left against total seat for seat bar -->
+                        <div class="seat-bar"></div>
+                        <span class="rgst">{% if event.is_cancelled %}Cancelled{% elif event.registration_upcoming %}Opens soon{% elif not event.registration_open %}Closed{% else %}Register{% endif %}</span>
+                    </div>
+                </div>
+            </a>
+            {% empty %}
+            <p>{% if is_filtered %}No events found.{% else %}No upcoming events.{% endif %}</p>
+            {% endfor %}
+            {% if page_obj|length == 1 and page_obj.number == 1 and not is_filtered %}
+            <p class="nothing-else">Nothing else coming up.</p>
+            {% endif %}
+        </div>
+        {% if page_obj.has_other_pages %}
+        <div id="pages">
+            {% if page_obj.has_previous %}
+            <a href="{% querystring page=page_obj.previous_page_number %}" class="page-btn">Previous</a>
+            {% else %}
+            <span class="page-btn disbled">Previous</span>
+            {% endif %}
+            {% for i in page_obj.paginator.page_range %}
+            <a href="{% querystring page=i %}" class="page-btn page-num {% if i == page_obj.number %}active{% endif %}">{{ i }}</a>
+            {% endfor %}
+            <p class="page-of">{{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</p>
+            {% if page_obj.has_next %}
+            <a href="{% querystring page=page_obj.next_page_number %}" class="page-btn">Next</a>
+            {% else %}
+            <span class="page-btn disbled">Next</span>
+            {% endif %}
+        </div>
+        {% endif %}
+    </div>
+
+    <aside id="my_ticket">
+        <p class="ticket-label">YOUR NEXT TICKET</p>
+        {% if user.is_authenticated %}
+        {% now "U" as now_ts %}
+        {% for reg in user.registrations.all|dictsort:"event.starts_at" %}
+        {% if reg.status == 'registered' and not reg.event.is_cancelled and reg.event.ends_at|date:"U" >= now_ts %}
+        <a href="{% url 'event_detail' reg.event.id %}" class="next-ticket">
+            <div class="next-info">
+                <h3>{{ reg.event.title }}</h3>
+                <p>{{ reg.event.starts_at | date:"d M" }} • {{ reg.event.starts_at | date:"h:i A" }}</p>
+                <p>{{ reg.event.venue }}</p>
+            </div>
+            <div class="next-qr-box">
+                <div class="next-qr" data-ticket="{{ reg.ticket_code }}"></div>
+            </div>
+        </a>
+        {% endif %}
+        {% endfor %}
+        <p class="no-tiket">No upcoming tickets yet.</p>
+        <a href="{% url 'tickets_list' %}" id="all_tickets">All my tickets</a>
+        {% else %}
+        <div class="login-box">
+            <h3>Log in to see your ticket</h3>
+            <p>Your next event and its QR code will show up here.</p>
+        </div>
+        <a href="{% url 'login' %}" id="login_btn">Login</a>
+        {% endif %}
+    </aside>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script>
     const form = document.querySelector('#search');
     const results = document.querySelector('#results');
+    const spot = document.querySelector('#spot');
     let timer;
 
     async function loadEvents(url) {
@@ -79,6 +174,7 @@
             const html = await response.text();
             const doc = new DOMParser().parseFromString(html, 'text/html');
             results.innerHTML = doc.querySelector('#results').innerHTML;
+            spot.innerHTML = doc.querySelector('#spot').innerHTML;
             history.replaceState(null, '', url);
         } catch (error) {
             console.log(error );
@@ -91,6 +187,13 @@
             if (!value) params.delete(key);
         }
         loadEvents("{% url 'index' %}?" + params.toString());
+    }
+
+    function setCategory(value) {
+        form.querySelector('#category').value = value;
+        form.querySelectorAll('.chip').forEach(chip => {
+            chip.classList.toggle('active', chip.dataset.value === value);
+        });
     }
 
     form.addEventListener('submit', event => {
@@ -108,9 +211,16 @@
         input.addEventListener('change', applyFilters);
     });
 
+    form.querySelectorAll('.chip').forEach(chip => {
+        chip.addEventListener('click', () => {
+            setCategory(chip.dataset.value);
+            applyFilters();
+        });
+    });
+
     document.querySelector('#clear_btn').addEventListener('click', () => {
         form.querySelector('#search_box').value = '';
-        form.querySelector('#category').value = '';
+        setCategory('');
         form.querySelector('#club').value = '';
         form.querySelector('#date').value = '';
         applyFilters();
@@ -122,68 +232,230 @@
         event.preventDefault();
         loadEvents(link.href);
     });
+
+    const nextQr = document.querySelector('.next-qr');
+    if (nextQr) {
+        new QRCode(nextQr, {
+            text: nextQr.dataset.ticket,
+            width: 130,
+            height: 130,
+            colorDark: "#000000",
+            colorLight: "#ffffff",
+            correctLevel: QRCode.CorrectLevel.H
+        });
+    }
 </script>
 {% endblock %}
 
 {% block style %}
 <style>
-    #hero {
+    main {
+        max-width: 1280px;
+    }
+    .spot-card {
         display: flex;
+        min-height: 360px;
+        margin-bottom: 28px;
+        background: var(--nav-bg);
+        color: #fff;
+        border-radius: 28px;
+        overflow: hidden;
+        text-decoration: none;
+    }
+    .spot-pic {
+        flex: 1 1 420px;
+        position: relative;
+        min-height: 240px;
+    }
+    .spot-pic img, .prim-detail > img {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+    }
+    .spot-fade {
+        position: absolute;
+        inset: 0 -2px 0 0;
+        background: linear-gradient(to right, transparent 45%, var(--nav-bg) 98%);
+    }
+    .spot-pic .event-category {
+        position: absolute;
+        top: 16px;
+        left: 16px;
+        color: var(--text);
+    }
+    .spot-deatils {
+        flex: 1 1 380px;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        gap: 14px;
+        padding: 40px 28px;
+        min-width: 0;
+        overflow-wrap: anywhere;
+    }
+    .spot-label{
+        color: var(--lime);
+        font-size: 14px;
+        font-weight: 700;
+    }
+    .spot-title {
+        font-family: 'Bricolage Grotesque', sans-serif;
+        font-size: 56px;
+        line-height: 1;
+    }
+    .spot-club { font-size: 17px; }
+    .spot-desc {
+        font-size: 15px;
+        color: #C3C7F0;
+    }
+    .spot-stub {
+        width: 240px;
+        flex-shrink: 0;
+        background: var(--lime);
+        color: var(--text);
+        border-left: 3px dashed var(--nav-bg);
+        display: flex;
+        flex-direction: column;
         align-items: center;
+        justify-content: center;
+        gap: 18px;
+        padding: 28px 16px;
+        position: relative;
+    }
+    .spot-stub::before, .spot-stub::after,
+    .ter-detail::before,
+    .ter-detail::after {
+        content: "";
+        position: absolute;
+        width: 24px;
+        height: 24px;
+        border-radius: 50%;
+        background: var(--bg);
+    }
+    .spot-stub::before { top: -12px; left: -14px; }
+    .spot-stub::after { bottom: -12px; left: -14px; }
+    .spot-date {
+        text-align: center;
+    }
+    .spot-day {
+        font-family: 'Bricolage Grotesque', sans-serif;
+        font-size: 72px;
+        font-weight: 800;
+        line-height: 1;
+    }
+    .spot-seats {
+        display: flex;
+        flex-direction: column;
+        gap: 7px;
+        font-size: 17px;
+    }
+    .spot-seats .seat-bar {
+        width: 150px;
+        background-color: var(--text);
+    }
+    .spot-stub .rgst {
+        width: 100%;
+        min-height: 52px;
+        font-size: 16px;
     }
 
-    #hero {
-        flex-wrap: wrap;
+    #home {
+        display: grid;
+        grid-template-columns: 180px minmax(0, 1fr) 230px;
+        gap: 24px;
+        align-items: start;
     }
 
     #search {
         display: flex;
-        flex-wrap: wrap;
+        flex-direction: column;
         gap: 8px;
-        margin-left: 10px;
+        min-width: 0;
     }
     #search input, #search select {
-        padding: 6px 8px;
-        border: 1px solid #ccc;
+        width: 100%;
+        height: 44px;
+        padding: 0 12px;
+        border: 1px solid var(--input-border);
         border-radius: var(--radius-control);
-        max-width: 100%;
+        background: var(--surface);
+        color: var(--text);
+        font: 500 14px 'DM Sans', sans-serif;
     }
-    #search button {
-        border: 1px solid #ccc;
+    #chips {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        margin: 8px 0;
+    }
+    .chip {
+        min-height: 44px;
+        padding: 0 18px;
+        border-radius: 10px;
+        border: 1px solid transparent;
+        background: transparent;
+        color: var(--text);
+        font: 700 14px 'DM Sans', sans-serif;
+        text-align: left;
         cursor: pointer;
-        padding: 6px 10px;
-        background: #fff;
+        flex: 0 0 auto;
     }
-    #search_box {
-        height: 48px;
-        width: 260px;
+    .chip.active {
+        background: var(--text);
+        border-color: var(--text);
+        color: #fff;
+    }
+    #more_filters {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+    }
+    #clear_btn {
+        height: 36px;
+        border: 1px solid var(--input-border);
+        border-radius: var(--radius-control);
+        background: transparent;
+        color: var(--text);
+        cursor: pointer;
     }
 
+    #results {
+        min-width: 0;
+    }
+    #coming {
+        font-family: 'Bricolage Grotesque', sans-serif;
+        font-size: 30px;
+        margin-bottom: 16px;
+    }
+    #events {
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+    }
+
+    #events .event-card.in-spot { display: none; }
     .event-card {
+        display: flex;
+        min-height: 158px;
         background-color: var(--surface);
-        border-radius: var(--radius-card);
-        border: 1px solid var(--bg);
+        border-radius: 18px;
+        box-shadow: var(--shadow-card);
         overflow: hidden;
-        width: 300px;
-        display: inline-block;
-        width: 400px;
-        max-width: 100%;
-        min-height: 200px;
-        margin: 10px;
         text-decoration: none;
         color: var(--text)
     }
     .prim-detail {
-        height: 150px;
-        padding: 18px 18px 4px;
-        background: linear-gradient(
-            to top,
-            transparent 15%,
-            color-mix(in srgb, var(--green-fg) 88%, transparent) 68%,
-            var(--green-fg) 92%
-        );
         position: relative;
-
+        width: 190px;
+        flex-shrink: 0;
+    }
+    .prim-fade {
+        position: absolute;
+        inset: 0 -2px 0 0;
+        background: linear-gradient(to right, transparent 45%, var(--surface) 98%);
     }
 
     .event-category {
@@ -194,41 +466,70 @@
         background-color: var(--surface);
         display: inline-block;
     }
+    .prim-detail .event-category {
+        position: absolute;
+        top: 16px;
+        left: 16px;
+    }
 
     .event-title {
+        display: none;
+    }
+    .pc-title {
         font-family: 'Bricolage Grotesque', sans-serif;
-        font-size: 30px;
-        padding: 0 18px 4px;
-        position: absolute;
-        bottom: 0;
-        left: 0;
+        font-size: 24px;
+        font-weight: 800;
     }
 
     .sec-detail {
-        padding: 14px 18px;
+        flex: 1;
+        min-width: 0;
+        padding: 20px 14px;
         display: flex;
         flex-direction: column;
-        gap: 4px;
+        justify-content: center;
+        gap: 6px;
         font-size: 14px;
+        overflow-wrap: anywhere;
+    }
+    .event-club-venu { color: var(--muted); }
+    .event-time, .event-club-venu {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 6px;
+    }
+    .meta-icon { width: 16px; height: 16px; flex-shrink: 0; }
+    .verified-icon {
+        width: 16px;
+        height: 16px;
+        vertical-align: middle;
     }
 
     .ter-detail {
-        border-top: 2px dashed var(--bg);
+        position: relative;
+        width: 166px;
+        flex-shrink: 0;
+        border-left: 2px dashed var(--ticket-dash);
         display: flex;
-        justify-content: space-between;
+        justify-content: center;
     }
+    .ter-detail::before { top: -12px; left: -13px; }
+    .ter-detail::after { bottom: -12px; left: -13px; }
 
     .event-date {
+        display: none;
         width: 84px;
-        border-right: 2px dashed var(--bg );
+        background: var(--date-stub);
+        border-right: 2px dashed var(--ticket-dash );
         padding: 8px 0px;
-        display: flex;
         justify-content: center;
         align-items: center;
         flex-direction: column;
     }
 
     .event-day {
+        font-family: 'Bricolage Grotesque', sans-serif;
         font-weight: 800;
         font-size: 24px;
     }
@@ -240,20 +541,273 @@
         display: flex;
         flex-direction: column;
         justify-content: center;
-        align-items: flex-end;
+        align-items: center;
         padding: 12px 18px;
         gap: 8px;
     }
     .seat-count {
-        display: block;
         font-weight: 700;
-        font-size: 18px;
+        font-size: 17px;
+        color: var(--green-fg);
     }
     .seat-bar {
         height: 5px;
-        width: 130px; 
+        width: 110px; 
         border-radius: 3px;
-        background-color: var(--red-fg);
+        background-color: var(--green-fg);
+    }
+    .rgst {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 44px;
+        padding: 0 18px;
+        border-radius: 10px;
+        background: var(--text);
+        color: #fff;
+        font-weight: 700;
+        font-size: 14px;
+    }
+
+    .cat-technical { background: var(--accent); }
+    .cat-workshop {
+        background: var(--lime);
+    }
+    .cat-social { background: var(--nav-bg); }
+    .cat-sports {
+        background: #F2B33D;
+    }
+    .cat-other{ background: var(--date-stub); }
+
+    #pages {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        align-items: center;
+        gap: 8px;
+        margin-top: 24px;
+    }
+    .page-btn {
+        min-width: 44px;
+        min-height: 44px;
+        padding: 0 16px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border: 1px solid var(--input-border);
+        border-radius: var(--radius-control);
+        background: var(--surface);
+        color: var(--text);
+        font-weight: 700;
+        font-size: 14px;
+        text-decoration: none;
+    }
+    .page-btn.active {
+        background: var(--text);
+        border-color: var(--text);
+        color: #fff;
+    }
+    .page-btn.disbled {
+        opacity: 0.4;
+    }
+    .page-of {
+        display: none;
+        font-weight: 700;
+        font-size: 14px;
+    }
+
+    #my_ticket {
+        background: var(--accent);
+        color: #fff;
+        border-radius: var(--radius-pill);
+        padding: 20px;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+        min-width: 0;
+    }
+    .ticket-label {
+        color: var(--lime);
+        font-size: 13px;
+        font-weight: 700;
+    }
+    .next-ticket {
+        background: var(--surface);
+        color: var(--text);
+        border-radius: 16px;
+        overflow: hidden;
+        text-align: center;
+        text-decoration: none;
+        overflow-wrap: anywhere;
+    }
+    .next-ticket ~ .next-ticket, .next-ticket ~ .no-tiket {
+        display: none;
+    }
+    .next-info {
+        padding: 16px;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        font-size: 13px;
+    }
+    .next-info h3 {
+        font-family: 'Bricolage Grotesque', sans-serif;
+        font-size: 22px;
+    }
+    .next-qr-box {
+        border-top: 2px dashed var(--ticket-dash);
+        padding: 18px;
+        display: flex;
+        justify-content: center;
+    }
+    .next-qr {
+        width: 130px;
+        height: 130px;
+    }
+    .no-tiket { font-size: 14px; }
+    #all_tickets {
+        min-height: 44px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border: 1px solid #fff;
+        border-radius: 10px;
+        color: #fff;
+        font-weight: 700;
+        text-decoration: none;
+    }
+
+    .login-box {
+        background: var(--surface);
+        color: var(--text);
+        border-radius: 16px;
+        padding: 24px 16px;
+        text-align: center;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        font-size: 13px;
+    }
+    .login-box h3 {
+        font-family: 'Bricolage Grotesque', sans-serif;
+        font-size: 22px;
+    }
+    #login_btn {
+        min-height: 44px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 10px;
+        background: var(--lime);
+        color: var(--text);
+        font-weight: 700;
+        text-decoration: none;
+    }
+
+    @media (max-width: 1050px) {
+        #home {
+            grid-template-columns: 180px minmax(0, 1fr);
+        }
+        #my_ticket {
+            grid-column: 1 / -1;
+        }
+        .spot-card { flex-wrap: wrap; }
+        .spot-stub { width: 100%; border-left: none; border-top: 3px dashed var(--nav-bg); }
+        .spot-stub::before, .spot-stub::after { display: none; }
+        .spot-fade { background: linear-gradient(to bottom, transparent 45%, var(--nav-bg) 98%); inset: 0 0 -2px 0; }
+    }
+
+    @media (max-width: 750px) {
+        #spot {
+            display: none;
+        }
+        #home {
+            grid-template-columns: minmax(0, 1fr);
+            gap: 16px;
+        }
+        #my_ticket {
+            display: none;
+        }
+        #search input, #search select {
+            height: 48px;
+        }
+        #chips {
+            flex-direction: row;
+            overflow-x: auto;
+            margin: 0;
+        }
+        .chip {
+            border-color: var(--input-border);
+        }
+        #more_filters {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+        #coming {
+            display: none;
+        }
+
+        .nothing-else { display: none; }
+        #pages {
+            justify-content: space-between;
+            margin-top: 16px;
+        }
+        .page-num { display: none; }
+        .page-of { display: block; }
+        #events .event-card.in-spot {
+            display: block;
+        }
+        #events .event-card {
+            display: block;
+            border: 1px solid var(--card-border);
+            border-radius: var(--radius-card);
+        }
+        .prim-detail {
+            width: 100%;
+            height: 150px;
+        }
+        .prim-fade {
+            inset: 0 0 -2px 0;
+            background: linear-gradient(to bottom, transparent 25%, rgba(255, 255, 255, 0.88) 68%, var(--surface) 92%);
+        }
+        .event-title {
+            display: block;
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            padding: 0 18px 4px;
+            font-family: 'Bricolage Grotesque', sans-serif;
+            font-size: 30px;
+            font-weight: 800;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .pc-title,
+        .pc-date { display: none; }
+        .sec-detail {
+            padding: 14px 18px;
+            gap: 4px;
+        }
+        .ter-detail {
+            width: 100%;
+            border-left: none;
+            border-top: 2px dashed var(--ticket-dash);
+            justify-content: space-between;
+        }
+        .ter-detail::before { top: -12px; left: -12px; }
+        .ter-detail::after { top: -12px; right: -12px; left: auto; bottom: auto; }
+        .event-date {
+            display: flex;
+        }
+        .event-status {
+            align-items: flex-end;
+        }
+        .seat-bar { width: 130px; }
+        .event-status .rgst {
+            display: none;
+        }
     }
 </style>
 {% endblock %}

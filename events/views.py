@@ -49,7 +49,7 @@ def index(request ):
         except ValueError:
             pass
 
-    paginator = Paginator(events, 10)
+    paginator = Paginator(events, 5)
     page_number = request.GET.get('page')
     page_obj = paginator.get_page(page_number)
     return render(request, 'events/index.html', {
